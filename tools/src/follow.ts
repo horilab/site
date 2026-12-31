@@ -15,12 +15,14 @@
 //                                     못 만들었으면 표준 오류의 마지막 줄이 까닭이고, 화면에 그대로 나온다
 //
 // 자리는 선반의 <로봇>/<model이나 가이드>나 map이다. 하나가 깨져도 나머지는 간다. 앞에 적힌 것부터 만든다.
+// 같은 자리를 둘이 내면 뒤에 적힌 것을 쓴다.
 //
 // 검사, 정지 그림, 올리기, 상태를 알리는 일은 모두 여기서 한다. 새 판은 옆에서 다 해 본 뒤에 선반에 놓으므로, 막히면 앞 판이
 // 그대로 남고 화면에는 "설계와 다름"이 뜬다.
 //
 // 자리는 레포 밖의 파일 ~/horilab-site.env에 둔다 (올리는 자리는 upload.ts):
 //     SITE_DESIGN=<프로그램과 인자>  SITE_HOME=<bundles/, stills/, follow.json이 놓이는 폴더>
+// 로봇의 설계가 저마다 제 레포에 있으면 SITE_DESIGN_<로봇>으로 한 줄씩 더 적는다.
 
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -171,11 +173,13 @@ export class Follow {
       const { stdout } = await promisify(execFile)(command!, [...args, "look"], options);
       return (JSON.parse(stdout) as Omit<Design, "by">[]).map((one) => ({ ...one, by }));
     });
-    return (await Promise.allSettled(looks)).flatMap((look) => {
+    const found = (await Promise.allSettled(looks)).flatMap((look) => {
       if (look.status === "fulfilled") return look.value;
       this.#say(`지문을 보지 못했다: ${tail(look.reason)}`);
       return [];
     });
+    // 자리마다 하나만 남긴다: 둘을 다 두면 번갈아 새로 만든다
+    return [...new Map(found.map((one) => [one.name, one])).values()];
   }
 
   /** 새 판을 만들어 선반에 놓고, 어떻게 됐는지 적는다 */
@@ -414,6 +418,13 @@ function logger(file: string): (line: string) => void {
   };
 }
 
+/** 적어 둔 설계 쪽 프로그램들: SITE_DESIGN과 SITE_DESIGN_<로봇> */
+export const programsIn = (env: NodeJS.ProcessEnv): Program[] =>
+  Object.entries(env)
+    .filter(([name, line]) => /^SITE_DESIGN(_\w+)?$/.test(name) && line)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([, line]) => line!.split(" "));
+
 if (import.meta.main) {
   const [what] = process.argv.slice(2);
   if (what === "install" || what === "remove") {
@@ -423,8 +434,9 @@ if (import.meta.main) {
     throw new Error("쓰는 법: node tools/src/follow.ts [install | remove]");
   } else {
     settings();
-    const { SITE_DESIGN, SITE_HOME, LOCALAPPDATA = homedir() } = process.env;
-    if (!SITE_DESIGN || !SITE_HOME)
+    const { SITE_HOME, LOCALAPPDATA = homedir() } = process.env;
+    const designs = programsIn(process.env);
+    if (!designs.length || !SITE_HOME)
       throw new Error("~/horilab-site.env에 SITE_DESIGN과 SITE_HOME을 적는다");
     const folder = join(LOCALAPPDATA, "horilab");
     mkdirSync(folder, { recursive: true });
@@ -445,7 +457,7 @@ if (import.meta.main) {
       if (fresh) say("새 코드를 받았다. 다음에는 그것으로 돈다");
       else {
         const map = [process.execPath, join(import.meta.dirname, "map", "draw.ts")];
-        await new Follow({ programs: [SITE_DESIGN.split(" "), map], home: SITE_HOME, say }).run();
+        await new Follow({ programs: [...designs, map], home: SITE_HOME, say }).run();
       }
     } catch (error) {
       say(`멈췄다: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);

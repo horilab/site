@@ -6,6 +6,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -23,7 +24,7 @@ import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GuideEntry, Index, MapEntry } from "../../web/src/contract/index";
-import { Follow, sweep, turn } from "../src/follow";
+import { Follow, programsIn, sweep, turn } from "../src/follow";
 import type { Plan } from "./fake-design";
 import type { Code } from "./fake-map";
 
@@ -232,6 +233,33 @@ describe.skipIf(!has)("설계를 따라가기", () => {
       expect(Date.parse(seen().now.made_at)).toBe(Date.parse(DAY(9)));
     });
   });
+
+  it("같은 자리를 두 프로그램이 내면 뒤에 적힌 것을 쓰고, 번갈아 새로 만들지 않는다", async () => {
+    const other = join(folder, "other");
+    mkdirSync(other);
+    // 단계의 이름은 이어받는다: 말없이 사라지면 검사가 막는다
+    copyFileSync(join(design, "known.json"), join(other, "known.json"));
+    writeFileSync(join(other, "design.json"), JSON.stringify({ at: DAY(6) } satisfies Plan));
+    const both = () =>
+      new Follow({
+        programs: [design, other].map((from) => [process.execPath, FAKES[0]!, from]),
+        ...{ home, settle: SETTLE, say: (line: string) => said.push(line) },
+      }).run();
+    const before = made();
+    await both();
+    await both();
+    expect(Date.parse(seen().now.made_at)).toBe(Date.parse(DAY(6)));
+    expect(made()).toBe(before);
+    expect(readFileSync(join(other, "made.log"), "utf8").trim().split("\n")).toHaveLength(1);
+  });
+});
+
+it("설계 쪽 프로그램은 로봇마다 한 줄씩 적는다", () => {
+  const env = { SITE_DESIGN_HORIBEE: "node guide.ts", SITE_DESIGN: "python -X utf8 design.py" };
+  expect(programsIn({ ...env, SITE_DESIGN_OLD: "", SITE_DESIGNER: "x", SITE_HOME: "y" })).toEqual([
+    ["python", "-X", "utf8", "design.py"],
+    ["node", "guide.ts"],
+  ]);
 });
 
 it("도중에 끊긴 일이 임시 폴더에 남긴 것은 하루 뒤에 치운다", () => {

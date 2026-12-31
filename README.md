@@ -21,3 +21,11 @@ horilab의 내부 페이지와 그것을 내는 NAS 웹서버의 레포다. 페�
 - horibot [0052](https://github.com/horilab/horibot/blob/main/docs/decisions/0052-internal-pages.md): 무엇을 어디에서 내는지, 레포에 넣지 않는 것 (IP, MAC, 도메인, 계정 이름, 열쇠, 기기 모델 이름)
 
 로봇의 3D와 단계(묶음)는 그 로봇의 설계 쪽이 만들고 이 레포의 도구가 NAS에 올린다. 이 레포에는 넣지 않는다.
+
+## 로봇의 조립 가이드를 더하는 법
+
+이 레포의 코드는 고치지 않는다. 그 로봇의 설계 쪽에서 셋을 한다.
+
+1. 묶음(`guide.json`, `parts.glb`)을 만드는 프로그램을 쓴다. 꼴은 [0001](docs/decisions/0001-site-build.md)의 4와 5, [schema/guide.json](schema/guide.json)이다. 본보기는 시험용 상자 팔을 만드는 [tools/src/small.ts](tools/src/small.ts)와 모양을 쓰는 [tools/src/glb.ts](tools/src/glb.ts)이고, 만든 것은 `cargo run --release -- check <폴더>`로 본다.
+2. 그 프로그램이 `look`과 `make`에 답하게 한다. 부르는 법은 [tools/src/follow.ts](tools/src/follow.ts) 맨 위에 있다. 자리의 이름은 `<로봇>/<가이드>`이고, 로봇의 이름은 메인의 3D(`<로봇>/model`)와 같게 한다.
+3. 집 PC의 `~/horilab-site.env`에 `SITE_DESIGN_<로봇>=<프로그램과 인자>` 한 줄을 적는다. 그다음부터는 설계를 고칠 때마다 저절로 만들고, 검사하고, 올린다.
