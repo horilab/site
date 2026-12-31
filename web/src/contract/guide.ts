@@ -77,7 +77,7 @@ export interface Guide {
    */
   robot: string;
   /**
-   * 가이드의 이름 (주소와 폴더, 예: `season-2`)
+   * 가이드의 이름 (주소와 폴더, 예: `assembly`)
    */
   guide: string;
   /**

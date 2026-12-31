@@ -46,7 +46,7 @@ pub struct Robot {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GuideEntry {
-    /// 주소와 폴더의 이름 (예: `season-2`)
+    /// 주소와 폴더의 이름 (예: `assembly`)
     pub id: String,
     /// 화면에 보이는 이름
     pub title: String,

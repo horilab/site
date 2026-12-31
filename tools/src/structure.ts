@@ -11,8 +11,8 @@ import { parse } from "yaml";
 const SKIP = new Set([".git", "node_modules", "target", "dist", "build", "docs-local"]);
 /** 화면의 폴더. 새로 두려면 결정 기록에 맡는 일을 먼저 적는다 */
 const WEB = ["app", "contract", "data", "draw", "guide", "home", "map", "ui"];
-/** 글로 읽지 않는 것 */
-const BINARY = /\.(glb|png|jpg|webp|ico|woff2)$/;
+/** 글로 읽지 않는 것. 끝은 만들어 둔 서버 실행 파일이다 (git에 없다) */
+const BINARY = /\.(glb|png|jpg|webp|ico|woff2)$|^nas\/server\/site$/;
 
 type Rule = (path: string, lines: string[]) => string[];
 
@@ -35,6 +35,9 @@ const HOME_IP = new RegExp(
   `(?<![\\d.])(10\\.${byte}|172\\.(1[6-9]|2\\d|3[01])|192\\.168|100\\.(6[4-9]|[7-9]\\d|1[01]\\d|12[0-7]))\\.${byte}\\.${byte}(?![\\d.])`,
 );
 const MAC = /(?<![0-9a-f:])([0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![0-9a-f:])/i;
+/** 설계의 몇째 판인지 이야기할 때만 가려 부르는 이름. 주소, 화면, 폴더, 문서에는 그것이 무엇인지로 이름을 짓는다 */
+const TALK = /시즌\s?\d|season[-_ ]?\d/i;
+const TALKED = "이야기할 때만 쓰는 이름이다: 그것이 무엇인지로 이름을 짓는다";
 
 /** 서버의 칸 하나 (파일이나 폴더) */
 const inside = (names: string) => new RegExp(`^server/src/(${names})(\\.rs|/)`);
@@ -67,6 +70,8 @@ const RULES: Rule[] = [
   eachLine(/^web\/.*\.(html|css)$/, OUTSIDE, "바깥 주소를 부르지 않는다: 우리 파일로 둔다"),
   eachLine(/./, HOME_IP, "집의 주소를 공개 레포에 적지 않는다 (horibot 0052의 9)"),
   eachLine(/./, MAC, "기기 번호(MAC)를 공개 레포에 적지 않는다 (horibot 0052의 9)"),
+  eachLine(/./, TALK, TALKED),
+  (path) => (TALK.test(path) ? [`${path} ${TALKED}`] : []),
   (path) =>
     path.endsWith(".py") ? [`${path} Python은 설계 쪽에만 둔다: 여기는 Rust와 TypeScript`] : [],
   (path) =>

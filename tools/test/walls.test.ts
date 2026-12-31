@@ -263,14 +263,32 @@ describe("나머지 경계 (구조 검사)", () => {
     ]);
   });
 
+  it("이야기할 때만 쓰는 이름은 글에서도 폴더에서도 막힌다", () => {
+    const [ko, en] = [["시즌", "2"].join(" "), ["season", "2"].join("-")];
+    const files = {
+      "docs/a.md": `${ko} 팔의 가이드\n`,
+      "server/src/types/guide.rs": `/// 가이드의 이름 (예: ${en})\n`,
+      [`fixtures/${en}/guide.json`]: "{}\n",
+    };
+    expect(structure(repo(files))).toEqual([
+      expect.stringMatching(/^docs\/a\.md:1 .*이야기할 때만/),
+      expect.stringMatching(/^fixtures\/.*\/guide\.json .*이야기할 때만/),
+      expect.stringMatching(/^server\/src\/types\/guide\.rs:1 .*이야기할 때만/),
+    ]);
+  });
+
+  it("만들어 둔 서버 실행 파일은 글로 읽지 않는다", () => {
+    expect(structure(repo({ "nas/server/site": ["season", "2"].join("-") }))).toEqual([]);
+  });
+
   it("Python과 시험용이 아닌 3D는 막힌다", () => {
     const files = {
       "fixtures/small/parts.glb": "",
       "tools/src/a.py": "",
-      "fixtures/season-2/parts.glb": "",
+      "fixtures/robot/parts.glb": "",
     };
     expect(structure(repo(files))).toEqual([
-      expect.stringMatching(/^fixtures\/season-2\/parts\.glb .*공개 레포/),
+      expect.stringMatching(/^fixtures\/robot\/parts\.glb .*공개 레포/),
       expect.stringMatching(/^tools\/src\/a\.py .*Python/),
     ]);
   });

@@ -257,7 +257,7 @@ impl Work {
                 .unwrap_or_else(|| first_left(&guide, &state)),
             (None, None) => {
                 return Err(No::Missing(format!(
-                    "{}을 아직 열지 않았다. PC에서 가이드를 열고 단계에 2초 넘게 머물면 보인다",
+                    "아직 열지 않은 가이드다: {}. PC에서 가이드를 열고 단계에 2초 넘게 머물면 보인다",
                     guide.title
                 )));
             }

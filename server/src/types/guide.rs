@@ -16,7 +16,7 @@ pub struct Guide {
     pub format: u32,
     /// 로봇의 이름 (주소와 폴더, 예: `horibot`)
     pub robot: String,
-    /// 가이드의 이름 (주소와 폴더, 예: `season-2`)
+    /// 가이드의 이름 (주소와 폴더, 예: `assembly`)
     pub guide: String,
     /// 화면에 보이는 이름
     pub title: String,

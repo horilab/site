@@ -96,7 +96,7 @@
       "properties": {
         "id": {
           "type": "string",
-          "description": "주소와 폴더의 이름 (예: `season-2`)"
+          "description": "주소와 폴더의 이름 (예: `assembly`)"
         },
         "title": {
           "type": "string",

@@ -51,7 +51,7 @@ struct Door {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct WhichGuide {
-    /// 가이드의 이름 (예: horibot/season-2). 비우면 마지막으로 보던 가이드
+    /// 가이드의 이름 (예: horibot/assembly). 비우면 마지막으로 보던 가이드
     #[serde(default)]
     guide: Option<String>,
 }

@@ -74,7 +74,7 @@ export interface Edition {
  */
 export interface GuideEntry {
   /**
-   * 주소와 폴더의 이름 (예: `season-2`)
+   * 주소와 폴더의 이름 (예: `assembly`)
    */
   id: string;
   /**

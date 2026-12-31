@@ -14,7 +14,7 @@
     },
     "guide": {
       "type": "string",
-      "description": "가이드의 이름 (주소와 폴더, 예: `season-2`)"
+      "description": "가이드의 이름 (주소와 폴더, 예: `assembly`)"
     },
     "title": {
       "type": "string",
