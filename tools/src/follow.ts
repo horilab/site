@@ -98,6 +98,8 @@ export interface Settings {
 const LONGEST = 40 * 60_000;
 /** 만드는 동안 설계가 또 바뀌었다 */
 const MOVED = 3;
+/** 설계 프로그램이 하는 말을 한글 그대로, 말하는 그때 받는다 (Python은 파이프에 쓸 때 모아 두었다 낸다) */
+const SPOKEN = { ...process.env, PYTHONUTF8: "1", PYTHONUNBUFFERED: "1" };
 
 export class Follow {
   readonly #program: string[];
@@ -154,7 +156,7 @@ export class Follow {
 
   async #look(): Promise<Design[]> {
     const [command, ...args] = this.#program;
-    const options = { windowsHide: true, env: { ...process.env, PYTHONUTF8: "1" } };
+    const options = { windowsHide: true, env: SPOKEN };
     const { stdout } = await promisify(execFile)(command!, [...args, "look"], options);
     return JSON.parse(stdout) as Design[];
   }
@@ -199,7 +201,7 @@ export class Follow {
     const [command, ...args] = this.#program;
     const child = spawn(command!, [...args, "make", name, out], {
       ...{ stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
-      env: { ...process.env, PYTHONUTF8: "1" },
+      env: SPOKEN,
     });
     let wrong = "";
     let stopped: "moved" | "late" | null = null;
