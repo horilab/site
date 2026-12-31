@@ -1,0 +1,60 @@
+{
+ "format": 1,
+ "robot": "boxcar",
+ "title": "상자 차",
+ "order": 2,
+ "made_at": "2026-12-30T21:00:00+09:00",
+ "pieces": [
+  {
+   "id": "body",
+   "look": "white",
+   "link": 0
+  },
+  {
+   "id": "window",
+   "look": "glass",
+   "link": 0
+  }
+ ],
+ "stand": {},
+ "enter": {
+  "at": [
+   -80,
+   0,
+   0
+  ]
+ },
+ "across": {
+  "turn": [
+   0,
+   0,
+   7
+  ]
+ },
+ "down": {},
+ "view": {
+  "toward": [
+   0.7639,
+   -0.5942,
+   0.2517
+  ],
+  "fill": 0.8,
+  "radius": 140,
+  "shade": {
+   "center": [
+    0,
+    0
+   ],
+   "radius": 70
+  }
+ },
+ "gather": {
+  "at": [
+   130,
+   -90,
+   0
+  ],
+  "turn": -35,
+  "scale": 1
+ }
+}

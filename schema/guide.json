@@ -20,6 +20,10 @@
       "type": "string",
       "description": "화면에 보이는 이름"
     },
+    "made_at": {
+      "type": "string",
+      "description": "설계가 마지막으로 바뀐 때 (RFC 3339)"
+    },
     "parts": {
       "type": "array",
       "items": {
@@ -55,6 +59,7 @@
     "robot",
     "guide",
     "title",
+    "made_at",
     "parts",
     "chapters",
     "overview"

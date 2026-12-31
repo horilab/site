@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "robots": [
+    {
+      "id": "boxarm",
+      "title": "상자 팔",
+      "model": {
+        "print": "d141de93949383e1",
+        "made_at": "2026-12-31T05:51:00+09:00"
+      },
+      "guides": [
+        {
+          "id": "boxes",
+          "title": "상자 다섯",
+          "steps": 4,
+          "now": {
+            "print": "0bcdc4be2b08b5a1",
+            "made_at": "2026-12-31T05:51:00+09:00"
+          },
+          "state": {
+            "kind": "same"
+          }
+        }
+      ]
+    },
+    {
+      "id": "boxcar",
+      "title": "상자 차",
+      "model": {
+        "print": "af2d2ee701d6c2ec",
+        "made_at": "2026-12-30T21:00:00+09:00"
+      },
+      "guides": []
+    }
+  ]
+}

@@ -19,7 +19,7 @@ export type DesignState =
     };
 
 /**
- * 지금 판을 가리키는 파일. 올리기 도구가 폴더를 훑어 다시 만들고, 손으로 고치지 않는다
+ * 지금 판을 가리키는 파일. 묶음 폴더를 훑어 다시 만들고(`site index`), 손으로 고치지 않는다
  */
 export interface Index {
   /**
@@ -48,11 +48,11 @@ export interface Robot {
    */
   title: string;
   /**
-   * 메인에 세우는 3D. 없으면 이름만 보인다
+   * 메인에 세우는 3D
    */
-  model?: Edition | null;
+  model: Edition;
   /**
-   * 조립 가이드. 없으면 "조립 가이드가 아직 없습니다"만 보인다
+   * 조립 가이드, 설계가 나중에 바뀐 것부터. 없으면 "조립 가이드가 아직 없습니다"만 보인다
    */
   guides: GuideEntry[];
 }
@@ -70,7 +70,7 @@ export interface Edition {
   made_at: string;
 }
 /**
- * 가이드 하나의 지금 판과 앞 판
+ * 가이드 하나의 지금 판
  */
 export interface GuideEntry {
   /**
@@ -85,14 +85,7 @@ export interface GuideEntry {
    * 단계 수
    */
   steps: number;
-  /**
-   * 지금 판
-   */
   now: Edition;
-  /**
-   * 앞 판, 새것부터. 되돌릴 때 쓴다
-   */
-  before?: Edition[];
   /**
    * 설계와 견준 상태
    */

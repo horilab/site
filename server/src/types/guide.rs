@@ -20,6 +20,8 @@ pub struct Guide {
     pub guide: String,
     /// 화면에 보이는 이름
     pub title: String,
+    /// 설계가 마지막으로 바뀐 때 (RFC 3339)
+    pub made_at: String,
     /// `parts.glb`에 든 부품 전부
     pub parts: Vec<Part>,
     /// 장. 단계는 여기에 적힌 차례대로 이어진다

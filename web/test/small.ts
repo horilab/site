@@ -1,17 +1,35 @@
-// 시험이 쓰는 작은 묶음 (fixtures/small, `corepack pnpm small`로 만든다)
+// 시험이 쓰는 작은 선반 (fixtures/small, `corepack pnpm small`로 만든다)
 
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import type { Guide, Step } from "../src/contract/guide";
+import type { Index } from "../src/contract/index";
+import type { Model } from "../src/contract/model";
 
-const FOLDER = resolve(import.meta.dirname, "../../fixtures/small");
+const SHELF = resolve(import.meta.dirname, "../../fixtures/small");
 
-export const guide = JSON.parse(readFileSync(join(FOLDER, "guide.json"), "utf8")) as Guide;
+const json = (path: string): unknown => JSON.parse(readFileSync(join(SHELF, path), "utf8"));
+const bytes = (path: string) => new Uint8Array(readFileSync(join(SHELF, path))).buffer;
 
-export function shapes(): ArrayBuffer {
-  return new Uint8Array(readFileSync(join(FOLDER, "parts.glb"))).buffer;
-}
+export const index = json("index.json") as Index;
+const [arm, car] = index.robots;
+const GUIDE = `boxarm/boxes/${arm!.guides[0]!.now.print}`;
+
+export const guide = json(`${GUIDE}/guide.json`) as Guide;
+export const shapes = (): ArrayBuffer => bytes(`${GUIDE}/parts.glb`);
+
+/** 메인에 세우는 상자 팔(관절 둘)과 상자 차(관절 없음) */
+export const models = {
+  arm: {
+    model: json(`boxarm/model/${arm!.model.print}/model.json`) as Model,
+    shapes: () => bytes(`boxarm/model/${arm!.model.print}/model.glb`),
+  },
+  car: {
+    model: json(`boxcar/model/${car!.model.print}/model.json`) as Model,
+    shapes: () => bytes(`boxcar/model/${car!.model.print}/model.glb`),
+  },
+};
 
 export function step(id: string): Step {
   const found = guide.chapters.flatMap((chapter) => chapter.steps).find((one) => one.id === id);

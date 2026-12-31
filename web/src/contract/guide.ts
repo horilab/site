@@ -85,6 +85,10 @@ export interface Guide {
    */
   title: string;
   /**
+   * 설계가 마지막으로 바뀐 때 (RFC 3339)
+   */
+  made_at: string;
+  /**
    * `parts.glb`에 든 부품 전부
    */
   parts: Part[];

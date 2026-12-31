@@ -1,21 +1,22 @@
-// 부품 모양을 GLB로 쓴다. 시험용 작은 묶음이 쓰고, 시즌 2의 묶음은 설계 쪽(Python)이 같은 꼴로 쓴다.
+// 모양을 GLB로 쓴다. 시험용 작은 묶음이 쓰고, 진짜 로봇의 묶음은 설계 쪽(Python)이 같은 꼴로 쓴다.
 //
-// 꼴: 노드 이름이 부품의 이름이고, 점마다 COLOR_0에 (면 번호 ÷ 255, 선이 자란 정도, 0, 1)을 싣는다. 이름 붙인 제 칸은
-// gltfpack이 버리므로 표준 칸에 싣는다. 법선은 싣지 않고 화면이 면마다 셈한다.
+// 꼴: 노드 이름이 부품(가이드)이나 덩어리(메인)의 이름이다. 가이드의 부품은 점마다 COLOR_0에 (면 번호 ÷ 255, 선이 자란
+// 정도, 0, 1)을 싣고, 법선은 화면이 면마다 셈한다. 이름 붙인 제 칸은 gltfpack이 버리므로 표준 칸에 싣는다. 메인의
+// 덩어리는 자리만 싣고 법선은 gltfpack이 만든다.
 //
-// gltfpack은 모양 전체에 한 눈금을 쓴다. 부품마다 제 크기로 줄여 담고 노드에 자리와 배율을 두어, 눈금이 부품마다 제
-// 크기의 65535분의 1이 되게 한다. 팔 전체를 한 눈금으로 하면 0.01 mm라 맞닿은 면에 얼룩이 생긴다.
+// gltfpack은 모양 전체에 한 눈금을 쓴다. 하나마다 제 크기로 줄여 담고 노드에 자리와 배율을 두어, 눈금이 제 크기의
+// 65535분의 1이 되게 한다. 팔 전체를 한 눈금으로 하면 0.01 mm라 맞닿은 면에 얼룩이 생긴다.
 
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 
-/** 부품 하나의 모양 [mm] */
+/** 부품이나 덩어리 하나의 모양 [mm] */
 export interface Mesh {
   id: string;
   /** 점마다 x, y, z */
   points: number[];
-  /** 점마다 면 번호 (0 ~ 254). 면이 다르면 같은 자리라도 점을 따로 둔다 */
-  faces: number[];
+  /** 가이드의 부품만: 점마다 면 번호 (0 ~ 254). 면이 다르면 같은 자리라도 점을 따로 둔다 */
+  faces?: number[];
   /** 점마다 선이 자란 정도 (0 ~ 1) */
   grown?: number[];
   /** 세모마다 점 셋 */
@@ -59,7 +60,7 @@ export function glb(meshes: Mesh[]): Buffer {
 
   const nodes: object[] = [];
   const drawn = meshes.map((mesh, index) => {
-    const color = mesh.faces.flatMap((face, i) => [face / 255, mesh.grown?.[i] ?? 0, 0, 1]);
+    const color = mesh.faces?.flatMap((face, i) => [face / 255, mesh.grown?.[i] ?? 0, 0, 1]);
     const axes = [0, 1, 2].map((k) => mesh.points.filter((_, i) => i % 3 === k));
     const low = axes.map((axis) => Math.min(...axis));
     const high = axes.map((axis) => Math.max(...axis));
@@ -79,7 +80,7 @@ export function glb(meshes: Mesh[]): Buffer {
               ARRAY_BUFFER,
               range,
             ),
-            COLOR_0: put(new Float32Array(color), "VEC4", ARRAY_BUFFER),
+            ...(color && { COLOR_0: put(new Float32Array(color), "VEC4", ARRAY_BUFFER) }),
           },
           indices: put(new Uint32Array(mesh.triangles), "SCALAR", ELEMENT_ARRAY_BUFFER),
         },
@@ -117,11 +118,17 @@ function words(...values: number[]): Buffer {
   return out;
 }
 
-/** 누르는 설정. 자리와 색 칸을 16비트로, 이름과 색 칸은 그대로 둔다 */
-export const PACK = "-cc -ce ext -kn -km -kv -vc 16 -vp 16".split(" ");
+/** 누르는 설정. 자리를 16비트로, 이름은 그대로 둔다 */
+const COMMON = "-cc -ce ext -kn -km -kv -vp 16".split(" ");
+export const PACK = {
+  /** 가이드의 부품: 색 칸도 16비트로 그대로 둔다 */
+  parts: [...COMMON, "-vc", "16"],
+  /** 메인의 덩어리: 0.55 rad보다 꺾인 곳을 모서리로 보고 법선을 만든다 */
+  model: [...COMMON, "-vn", "8", "-gn", "31.5127"],
+};
 
 /** gltfpack으로 누른다 */
-export function pack(from: string, to: string): void {
+export function pack(from: string, to: string, kind: keyof typeof PACK): void {
   const cli = createRequire(import.meta.url).resolve("gltfpack/cli.js");
-  execFileSync(process.execPath, [cli, "-i", from, "-o", to, ...PACK], { stdio: "pipe" });
+  execFileSync(process.execPath, [cli, "-i", from, "-o", to, ...PACK[kind]], { stdio: "pipe" });
 }

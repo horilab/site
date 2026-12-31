@@ -18,6 +18,8 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 # 묶음의 지문: 폴더 이름이 내용의 지문이다
 sha2 = "0.11.3"
+# 설계가 바뀐 때(RFC 3339)를 견주어 지금 판을 고른다
+time = { version = "0.3.55", features = ["parsing"] }
 
 [lints]
 workspace = true

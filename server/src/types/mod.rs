@@ -9,10 +9,12 @@
 mod api;
 mod guide;
 mod index;
+mod model;
 
 pub use api::*;
 pub use guide::*;
 pub use index::*;
+pub use model::*;
 
 use schemars::JsonSchema;
 use schemars::generate::SchemaSettings;
@@ -20,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// 자리 [mm]나 방향 (단위 벡터): x, y, z
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(transparent)]
 pub struct Vec3(pub [f64; 3]);
 

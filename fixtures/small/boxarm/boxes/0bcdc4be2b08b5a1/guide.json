@@ -1,8 +1,9 @@
 {
  "format": 1,
- "robot": "small",
+ "robot": "boxarm",
  "guide": "boxes",
  "title": "상자 다섯",
+ "made_at": "2026-12-31T05:51:00+09:00",
  "parts": [
   {
    "id": "base",
