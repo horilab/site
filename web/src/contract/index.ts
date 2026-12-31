@@ -82,12 +82,25 @@ export interface GuideEntry {
    */
   title: string;
   /**
-   * 단계 수
+   * 단계의 이름, 차례대로. 메인이 가이드를 받지 않고도 하던 단계를 적는다
    */
-  steps: number;
+  steps: StepName[];
   now: Edition;
   /**
    * 설계와 견준 상태
    */
   state: DesignState;
+}
+/**
+ * 단계 하나의 이름
+ */
+export interface StepName {
+  /**
+   * 바뀌지 않는 이름 (주소와 기록에 쓴다)
+   */
+  id: string;
+  /**
+   * 화면에 보이는 이름
+   */
+  title: string;
 }

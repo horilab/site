@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "pnpm --filter @site/web dev",
     "build": "pnpm --filter @site/web build",
+    "preview": "pnpm --filter @site/web preview",
     "types": "node tools/src/types.ts",
     "small": "node tools/src/small.ts",
     "typecheck": "tsc -p web && tsc -p tools",

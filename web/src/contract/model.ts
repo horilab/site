@@ -4,7 +4,10 @@
  * 메인 3D의 겉
  */
 export type ModelLook =
-  ("white" | "black" | "letter" | "servo" | "metal" | "wire" | "camera" | "glass") | "rotor";
+  | ("white" | "black" | "letter" | "servo" | "metal" | "wire" | "camera" | "glass")
+  | "rotor"
+  | "board"
+  | "frost";
 /**
  * 자리 [mm]나 방향 (단위 벡터): x, y, z
  *
@@ -125,30 +128,6 @@ export interface ModelView {
    * 빈 곳을 채우는 몫 (0 ~ 1)
    */
   fill: number;
-  /**
-   * 빛을 비출 반지름 [mm]
-   */
-  radius: number;
-  /**
-   * 움직이는 동안 바닥에 까는 옅은 그늘
-   */
-  shade: Shade;
-}
-/**
- * 바닥의 그늘. 로봇과 같이 옮겨 간다
- */
-export interface Shade {
-  /**
-   * 가운데 [mm]: x, y
-   *
-   * @minItems 2
-   * @maxItems 2
-   */
-  center: [number, number];
-  /**
-   * 반지름 [mm]
-   */
-  radius: number;
 }
 /**
  * 모일 때 서는 자리

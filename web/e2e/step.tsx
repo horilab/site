@@ -1,6 +1,6 @@
 // 단계 그림 하나만 띄우는 시험용 쪽. 끝에서 끝까지 시험과 그림 견주기가 쓰고, 만든 화면(dist)에는 들어가지 않는다.
 //
-//     /e2e/step.html?bundle=<묶음 폴더>
+//     /e2e/step.html?bundle=<로봇>/<가이드>/<지문>
 //     window.site.show({ at, room, theme, time, without }) → 다 그리면 끝나는 약속
 
 import { StrictMode, useCallback, useEffect, useMemo, useState } from "react";
@@ -74,8 +74,8 @@ function Page({ guide, shapes }: GuideBundle) {
   );
 }
 
-const folder = new URLSearchParams(location.search).get("bundle") ?? "";
-const bundle = await loadGuide(folder);
+const [robot, id, print] = new URLSearchParams(location.search).get("bundle")!.split("/");
+const bundle = await loadGuide(robot!, id!, print!);
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Page {...bundle} />

@@ -103,10 +103,11 @@
           "description": "화면에 보이는 이름"
         },
         "steps": {
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0,
-          "description": "단계 수"
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/StepName"
+          },
+          "description": "단계의 이름, 차례대로. 메인이 가이드를 받지 않고도 하던 단계를 적는다"
         },
         "now": {
           "$ref": "#/definitions/Edition"
@@ -128,6 +129,25 @@
         "state"
       ],
       "description": "가이드 하나의 지금 판"
+    },
+    "StepName": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "바뀌지 않는 이름 (주소와 기록에 쓴다)"
+        },
+        "title": {
+          "type": "string",
+          "description": "화면에 보이는 이름"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "description": "단계 하나의 이름"
     },
     "DesignState": {
       "oneOf": [

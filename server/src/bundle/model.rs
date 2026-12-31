@@ -100,8 +100,6 @@ fn scene(model: &Model, faults: &mut Vec<Fault>) {
     }
     for (what, size) in [
         ("view.fill", model.view.fill),
-        ("view.radius", model.view.radius),
-        ("view.shade.radius", model.view.shade.radius),
         ("gather.scale", model.gather.scale),
     ] {
         if size <= 0.0 {

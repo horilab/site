@@ -1,82 +1,87 @@
 // 다 그린 그림을 화면에 올린다. 글이 있는 쪽으로는 그림이 서서히 사라져 글을 가리지 않는다.
 
+import { screenUV, smoothstep, texture, uniform } from "three/tsl";
 import {
   CustomBlending,
   NoBlending,
+  NodeMaterial,
   OneFactor,
   OneMinusSrcAlphaFactor,
-  ShaderMaterial,
+  QuadMesh,
+  type Texture,
+  type TextureNode,
   Vector2,
-} from "three";
+  type WebGPURenderer,
+} from "three/webgpu";
 
 import type { Bag } from "./bag";
-import { type Easel, FULL_VERTEX, OVER } from "./easel";
 import type { Room } from "./moment";
-
-/** 가장자리에서 사라지는 몫 */
-export const FADE = `
-uniform vec2 fadeLeft, fadeBottom, fadeTop;
-float fade(vec2 at) {
-  return smoothstep(fadeLeft.x, fadeLeft.y, at.x)
-    * smoothstep(fadeBottom.x, fadeBottom.y, at.y)
-    * (1.0 - smoothstep(1.0 - fadeTop.y, 1.0 - fadeTop.x, at.y));
-}`;
-
-const FRAGMENT = `
-uniform sampler2D picture;
-varying vec2 vUv;
-${FADE}
-void main() { gl_FragColor = texture2D(picture, vUv) * fade(vUv); }`;
+import { OVER } from "./pile";
 
 /** 그림과 띠가 같이 쓰는 흐려지는 자리 */
-export type Fades = Record<"fadeLeft" | "fadeBottom" | "fadeTop", { value: Vector2 }>;
+export class Fades {
+  readonly #left = uniform(new Vector2(-2, -1));
+  readonly #bottom = uniform(new Vector2(-2, -1));
+  readonly #top = uniform(new Vector2(0, 0.001));
+  /** 화면의 이 자리에서 남는 몫 (0 ~ 1) */
+  readonly share = smoothstep(this.#left.x, this.#left.y, screenUV.x)
+    .mul(smoothstep(this.#bottom.x, this.#bottom.y, screenUV.y.oneMinus()))
+    .mul(smoothstep(this.#top.x, this.#top.y, screenUV.y));
 
-export function newFades(): Fades {
-  return {
-    fadeLeft: { value: new Vector2(-2, -1) },
-    fadeBottom: { value: new Vector2(-2, -1) },
-    fadeTop: { value: new Vector2(0, 0.001) },
-  };
+  set(room: Room): void {
+    this.#left.value.set(...room.fadeLeft);
+    this.#bottom.value.set(...room.fadeBottom);
+    this.#top.value.set(...room.fadeTop);
+  }
 }
 
-export function setFades(fades: Fades, room: Room): void {
-  fades.fadeLeft.value.set(...room.fadeLeft);
-  fades.fadeBottom.value.set(...room.fadeBottom);
-  fades.fadeTop.value.set(...room.fadeTop);
+/** 앞서 그린 것 위에 곱해 둔 색으로 얹는 섞기 */
+export const LAID = {
+  transparent: true,
+  blending: CustomBlending,
+  blendSrc: OneFactor,
+  blendDst: OneMinusSrcAlphaFactor,
+} as const;
+
+/** 그림 한 장을 화면에 올리는 네모 */
+class Pane {
+  readonly #picture: TextureNode;
+  readonly #quad: QuadMesh;
+
+  constructor(picture: Texture, fades: Fades, blending: object, bag: Bag) {
+    this.#picture = texture(picture);
+    const material = bag.keep(new NodeMaterial());
+    const fragmentNode = this.#picture.sample(screenUV).mul(fades.share);
+    this.#quad = new QuadMesh(Object.assign(material, { ...OVER, ...blending, fragmentNode }));
+  }
+
+  render(renderer: WebGPURenderer): void {
+    this.#quad.render(renderer);
+  }
 }
 
 export class Present {
-  readonly #under: ShaderMaterial;
-  readonly #over: ShaderMaterial;
+  readonly #renderer: WebGPURenderer;
+  readonly #fades: Fades;
+  readonly #bag: Bag;
+  readonly #under: Pane;
+  #over: Pane | null = null;
 
-  constructor(fades: Fades, bag: Bag) {
-    const make = (blending: object) =>
-      bag.keep(
-        new ShaderMaterial({
-          vertexShader: FULL_VERTEX,
-          fragmentShader: FRAGMENT,
-          ...OVER,
-          uniforms: { ...fades, picture: { value: null } },
-          ...blending,
-        }),
-      );
-    this.#under = make({ blending: NoBlending });
-    this.#over = make({
-      transparent: true,
-      blending: CustomBlending,
-      blendSrc: OneFactor,
-      blendDst: OneMinusSrcAlphaFactor,
-    });
+  constructor(renderer: WebGPURenderer, picture: Texture, fades: Fades, bag: Bag) {
+    this.#renderer = renderer;
+    this.#fades = fades;
+    this.#bag = bag;
+    this.#under = new Pane(picture, fades, { blending: NoBlending }, bag);
   }
 
-  show(easel: Easel): void {
-    this.#under.uniforms.picture!.value = easel.picture;
-    easel.cover(this.#under, null);
-  }
-
-  /** 투명하게 한 부품을 그 위에 얹는다 */
-  showGlass(easel: Easel): void {
-    this.#over.uniforms.picture!.value = easel.glass;
-    easel.cover(this.#over, null);
+  /** 화면을 비우고 그림을 올린다. glass: 투명하게 한 부품의 그림 */
+  show(glass: Texture | null): void {
+    this.#renderer.setRenderTarget(null);
+    this.#renderer.autoClear = true;
+    this.#under.render(this.#renderer);
+    this.#renderer.autoClear = false;
+    if (!glass) return;
+    this.#over ??= new Pane(glass, this.#fades, LAID, this.#bag);
+    this.#over.render(this.#renderer);
   }
 }

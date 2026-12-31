@@ -17,45 +17,54 @@ const ROOT = import.meta.dirname;
 /** 시험과 설정 파일만 개발용 꾸러미(워크스페이스 뿌리의 도구 포함)를 쓴다 */
 const DEV_FILES = ["**/test/**", "**/e2e/**", "**/*.config.*"];
 
-const REACT = ["react", "react/*", "react-dom", "react-dom/*", "@react-three/*"];
-const THREE = ["three", "three/*", "@react-three/*"];
+const REACT = ["react", "react/*", "react-dom", "react-dom/*"];
 const STATE = ["zustand", "zustand/*"];
 
-/** 화면 속 폴더가 부를 수 있는 우리 폴더(ours)와, 부르면 안 되는 꾸러미(never) */
+/** 3D 엔진. draw만 부르고, 그 안에서도 WebGPU 판만 부른다 */
+const THREE = ["three", "three/*"];
+const THREE_ONLY = "3D 엔진은 draw 폴더에서만 부른다: 엔진에 매인 코드를 한 폴더에 모아 둔다";
+const WEBGPU_ONLY = "three/webgpu에서 가져온다: 맨 three는 WebGL 판이라 three가 두 벌 실린다";
+
+/** 화면마다의 셈만 하는 폴더 (`<화면>/logic`) */
+const LOGIC = {
+  ours: ["contract", "draw"],
+  never: [...REACT, ...STATE],
+  why: "logic은 셈만 한다: 화면과 3D를 모르고, draw에서는 타입만 가져온다",
+};
+const isLogic = (name) => name.endsWith("/logic");
+
+/** 화면 속 폴더가 부를 수 있는 우리 폴더(ours)와, 부르면 안 되는 꾸러미(never). three는 아래에서 따로 막는다 */
 const FOLDERS = {
   draw: {
     ours: ["contract"],
     never: [...REACT, ...STATE],
     why: "draw는 그리기만 한다: 화면, 통신, 저장을 모른다",
   },
-  "guide/logic": {
-    ours: ["contract", "draw"],
-    never: [...REACT, ...THREE, ...STATE],
-    why: "guide/logic은 셈만 한다: 화면과 3D를 모르고, draw에서는 타입만 가져온다",
-  },
   guide: {
     ours: ["contract", "draw", "data", "ui"],
     never: [],
     why: "가이드는 다른 화면을 부르지 않는다",
   },
+  "guide/logic": LOGIC,
   home: {
     ours: ["contract", "draw", "data", "ui"],
     never: [],
     why: "메인은 다른 화면을 부르지 않는다",
   },
+  "home/logic": LOGIC,
   data: {
     ours: ["contract"],
-    never: [...REACT, ...THREE],
+    never: REACT,
     why: "data는 주고받기만 한다: 화면과 3D를 모른다",
   },
   ui: {
     ours: [],
-    never: [...THREE, ...STATE],
+    never: STATE,
     why: "ui는 단추와 글꼴과 색만 맡는다: 통신과 3D를 모른다",
   },
   app: {
     ours: ["contract", "guide", "home", "data", "ui"],
-    never: THREE,
+    never: [],
     why: "app은 주소와 화면 바꾸기만 한다: 셈과 그리기는 다른 폴더가 한다",
   },
 };
@@ -94,7 +103,7 @@ const EVERYWHERE = [
 function folder(name) {
   const { ours, never, why } = FOLDERS[name];
   const talks = name === "data";
-  const banned = [...(talks ? [] : TALK), ...(name === "guide/logic" ? SCREEN : [])];
+  const banned = [...(talks ? [] : TALK), ...(isLogic(name) ? SCREEN : [])];
   const reason = (what) => (SCREEN.includes(what) ? why : TALK_ONLY);
   return {
     files: [`web/src/${name}/**`],
@@ -116,9 +125,11 @@ function folder(name) {
       "@typescript-eslint/no-restricted-imports": [
         "error",
         {
+          paths: name === "draw" ? [{ name: "three", message: WEBGPU_ONLY }] : [],
           patterns: [
-            ...(never.length ? [{ group: [...new Set(never)], message: why }] : []),
-            ...(name === "guide/logic"
+            ...(never.length ? [{ group: never, message: why }] : []),
+            ...(name === "draw" ? [] : [{ group: THREE, message: THREE_ONLY }]),
+            ...(isLogic(name)
               ? [{ group: ["**/draw/**"], allowTypeImports: true, message: why }]
               : []),
           ],
@@ -181,8 +192,8 @@ export default defineConfig(
   },
   { files: ["web/**"], extends: [reactHooks.configs.flat.recommended] },
   { files: ["web/src/**/*.tsx"], ...reactRefresh.configs.vite },
-  // 뒤의 것이 앞의 것을 덮으므로 guide를 guide/logic보다 먼저 둔다
-  ...["draw", "guide", "guide/logic", "home", "data", "ui", "app"].map(folder),
+  // 뒤의 것이 앞의 것을 덮으므로 표에서 화면을 그 화면의 logic보다 먼저 적는다
+  ...Object.keys(FOLDERS).map(folder),
   {
     // 플러그인들이 기본 내보내기와 같은 이름의 이름 내보내기를 같이 둔다 (이 파일에서는 헷갈릴 일이 없다)
     files: ["eslint.config.js"],

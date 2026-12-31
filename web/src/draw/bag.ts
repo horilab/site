@@ -6,11 +6,13 @@ interface Kept {
 }
 
 export class Bag {
-  #kept = new Set<Kept>();
+  readonly #kept = new Set<Kept>();
+  #closed = false;
 
-  /** 장부에 적고 그대로 돌려준다 */
+  /** 장부에 적고 그대로 돌려준다. 이미 떠난 뒤면(받는 중에 떠났으면) 바로 치운다 */
   keep<T extends Kept>(item: T): T {
-    this.#kept.add(item);
+    if (this.#closed) item.dispose();
+    else this.#kept.add(item);
     return item;
   }
 
@@ -25,6 +27,7 @@ export class Bag {
   }
 
   dispose(): void {
+    this.#closed = true;
     for (const item of this.#kept) item.dispose();
     this.#kept.clear();
   }

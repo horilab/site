@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>horilab</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href="/bundles/index.json" as="fetch" crossorigin />
+    <link
+      rel="preload"
+      href="/src/ui/fonts/SUITE-Variable.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <!-- 밝게·어둡게를 정하기 전에 그리지 않는다: 고른 것과 다른 색이 번쩍이지 않게 -->
+    <script type="module" src="/src/app/main.tsx" blocking="render"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

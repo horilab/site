@@ -1,133 +1,121 @@
 // 부품을 칠하는 재질. 그림자 없이 옅은 명암만 두고, 색과 함께 번호와 깊이를 옆 장에 적는다 (선은 easel이 그 장을 보고 긋는다).
 
 import {
-  BatchedMesh,
+  attribute,
+  batchColor,
+  cameraFar,
+  cameraNear,
+  dot,
+  float,
+  floor,
+  Fn,
+  frontFacing,
+  materialColor,
+  mix,
+  normalWorldGeometry,
+  outputStruct,
+  positionView,
+  select,
+  smoothstep,
+  uniform,
+  varying,
+  vec3,
+  vec4,
+  viewZToPerspectiveDepth,
+} from "three/tsl";
+import {
   type Color,
   DoubleSide,
   FrontSide,
-  GLSL3,
-  type Plane,
-  ShaderMaterial,
-} from "three";
+  InterpolationSamplingMode,
+  InterpolationSamplingType,
+  type Node,
+  NodeMaterial,
+} from "three/webgpu";
 
 import type { Bag } from "./bag";
 import { flat, LINES } from "./palette";
+import { FACES } from "./shapes";
 
-const VERTEX = `
-#include <batching_pars_vertex>
-#include <clipping_planes_pars_vertex>
-attribute float number;
-flat varying float vNumber;
-varying vec3 vNormalW, vColor;
-uniform vec3 color;
-#ifdef GROWS
-attribute float grown;
-varying float vGrown;
-#endif
-void main() {
-  vNumber = number;
-  vNormalW = mat3(modelMatrix) * normal;
-  vColor = color;
-#ifdef USE_BATCHING_COLOR
-  vColor = getBatchingColor(getIndirectIndex(gl_DrawID)).rgb;
-#endif
-#ifdef GROWS
-  vGrown = grown;
-#endif
-  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-  gl_Position = projectionMatrix * mvPosition;
-#include <clipping_planes_vertex>
-}`;
+/** 눈에 보이는 밝기 */
+export const lightness = (color: Node<"vec3">) => dot(color, vec3(0.3, 0.59, 0.11));
 
-// 명암은 정한 쪽에서 오는 빛 하나로 셈한 옅은 몫이다. 어두운 색일수록 몫을 키워 면이 구별되게 한다.
-// 뒷면이 보이면 잘린 자리나 속이라 한 색(cap)으로 메우고, 번호의 면 자리를 255로 적는다.
-const FRAGMENT = `
-#include <clipping_planes_pars_fragment>
-layout(location = 0) out vec4 outColor;
-layout(location = 1) out vec4 outNumber;
-flat varying float vNumber;
-varying vec3 vNormalW, vColor;
-uniform vec3 cap;
-#ifdef GROWS
-varying float vGrown;
-uniform float length_;
-#endif
-void main() {
-#include <clipping_planes_fragment>
-#ifdef GROWS
-  if (vGrown > length_) discard;
-#endif
-  vec3 color = vColor;
-  float number = vNumber, shade;
-  if (gl_FrontFacing) {
-    shade = 0.84 + dot(normalize(vNormalW), vec3(-0.075, -0.03, 0.16));
-  } else {
-    color = cap;
-    shade = 1.0;
-    number = floor(vNumber / 256.0) * 256.0 + 255.0;
-  }
-  float light = dot(color, vec3(0.3, 0.59, 0.11));
-  shade = 1.0 + (shade - 1.0) * mix(1.9, 1.0, smoothstep(0.22, 0.5, light));
-  outColor = vec4(color * shade, 1.0);
-  outNumber = vec4(number, gl_FragCoord.z, 0.0, 1.0);
-}`;
+const number = varying(attribute("number", "float")).setInterpolation(
+  InterpolationSamplingType.FLAT,
+  InterpolationSamplingMode.EITHER,
+);
 
-interface Options {
-  /** 선처럼 자라는 것 */
-  grows?: boolean;
-  /** 잘라 볼 면과 잘린 자리의 색 */
-  cut?: { planes: Plane[]; cap: string };
-  /** 뒷면도 그린다 (얇은 것) */
-  bothSides?: boolean;
+/**
+ * 색 하나를 두 장에 적을 값으로 바꾼다.
+ *
+ * 명암은 정한 쪽에서 오는 빛 하나로 셈한 옅은 몫이고, 어두운 색일수록 몫을 키워 면이 구별되게 한다. 뒷면은 명암 없이 한 색이고,
+ * 번호의 면 자리를 255로 적는다.
+ */
+function painted(color: Node<"vec3">): Node {
+  const facing = dot(normalWorldGeometry, vec3(-0.075, -0.03, 0.16)).sub(0.16);
+  const deeper = mix(float(1.9), float(1), smoothstep(0.22, 0.5, lightness(color)));
+  const shade = select(frontFacing, facing.mul(deeper), float(0)).add(1);
+  const inside = floor(number.div(FACES))
+    .mul(FACES)
+    .add(FACES - 1);
+  const depth = viewZToPerspectiveDepth(positionView.z, cameraNear, cameraFar);
+  return outputStruct(
+    vec4(color.mul(shade), 1),
+    vec4(select(frontFacing, number, inside), depth, 0, 1),
+  );
 }
 
-/** 화면 하나가 쓰는 재질. 같은 색은 한 번만 만들어 다시 쓴다 */
+/** 색 하나로 칠하는 재질. 셈은 모두 같고 색만 다르다 */
+class Ink extends NodeMaterial {
+  constructor(
+    readonly color: Color,
+    paint: Node,
+  ) {
+    super();
+    this.fragmentNode = paint;
+  }
+}
+
+/** 화면 하나가 쓰는 재질 */
 export class Inks {
-  /** 자라는 것이 어디까지 그려지나 (0 ~ 1). 1보다 크면 전부 */
-  readonly grown = { value: 1 };
-  readonly #cap: { value: Color } = { value: flat(LINES.light.cap) };
-  readonly #made = new Map<string, ShaderMaterial>();
+  /** 부품 덩어리의 재질. 부품마다 색과 자란 정도가 따로 있다 (parts.ts) */
+  readonly parts = new NodeMaterial();
+  readonly #cap = uniform(flat(LINES.light.cap));
+  readonly #plain: Node;
+  readonly #made = new Map<string, Ink>();
   readonly #bag: Bag;
 
   constructor(bag: Bag) {
     this.#bag = bag;
+    // 뒷면이 보이면 잘린 자리나 속이다: 한 색으로 메운다
+    const filled = (own: Node<"vec3">) => select(frontFacing, own, this.#cap.rgb);
+    const part = Fn(() => {
+      const share = batchColor.a;
+      attribute("grown", "float").greaterThan(share).discard();
+      // 뒷면은 자라는 중인 선에서만 그린다 (끊긴 자리로 속이 보인다). 다 자란 선은 급하게 꺾인 안쪽에서 뒤집힌 면이 앞면과
+      // 같은 자리에 놓여, 같이 그리면 얼룩이 된다
+      frontFacing.not().and(share.greaterThanEqual(1)).discard();
+      return filled(batchColor.rgb);
+    });
+    this.parts.fragmentNode = painted(part());
+    this.parts.side = DoubleSide;
+    bag.keep(this.parts);
+    this.#plain = painted(filled(materialColor));
   }
 
   setCap(hex: string): void {
     this.#cap.value = flat(hex);
-    for (const material of this.#made.values()) material.uniforms.cap = this.#cap;
   }
 
-  /** 한 색의 재질 */
-  of(hex: string, options: Pick<Options, "grows" | "bothSides"> = {}): ShaderMaterial {
-    const key = `${hex}${options.grows ? " grows" : ""}${options.bothSides ? " both" : ""}`;
-    let material = this.#made.get(key);
-    if (!material) this.#made.set(key, (material = this.make(hex, options)));
-    return material;
+  /** 한 색의 재질. 같은 색은 한 번만 만든다. bothSides: 뒷면도 그린다 (얇은 것) */
+  of(hex: string, bothSides = false): NodeMaterial {
+    const key = `${hex}${bothSides ? " both" : ""}`;
+    let ink = this.#made.get(key);
+    if (!ink) {
+      ink = this.#bag.keep(new Ink(flat(hex), this.#plain));
+      ink.side = bothSides ? DoubleSide : FrontSide;
+      this.#made.set(key, ink);
+    }
+    return ink;
   }
-
-  /** 다시 쓰지 않는 재질 (자르는 면이 든 것, 색을 부품마다 따로 주는 것) */
-  make(hex: string, { grows = false, cut, bothSides = false }: Options = {}): ShaderMaterial {
-    return this.#bag.keep(
-      new ShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: VERTEX,
-        fragmentShader: FRAGMENT,
-        uniforms: {
-          color: { value: flat(hex) },
-          cap: cut ? { value: flat(cut.cap) } : this.#cap,
-          length_: this.grown,
-        },
-        defines: grows ? { GROWS: 1 } : {},
-        side: cut || grows || bothSides ? DoubleSide : FrontSide,
-        clipping: cut !== undefined,
-        clippingPlanes: cut?.planes ?? null,
-      }),
-    );
-  }
-}
-
-/** 부품마다 색을 따로 주는 덩어리인가 */
-export function isBatch(object: unknown): object is BatchedMesh {
-  return object instanceof BatchedMesh;
 }

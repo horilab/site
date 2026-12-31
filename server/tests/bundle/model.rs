@@ -105,11 +105,6 @@ fn sizes_must_be_positive() {
             "view.fill",
             Box::new(|m: &mut Value| m["view"]["fill"] = json!(0)) as Box<dyn FnOnce(&mut Value)>,
         ),
-        ("view.radius", Box::new(|m| m["view"]["radius"] = json!(-1))),
-        (
-            "view.shade.radius",
-            Box::new(|m| m["view"]["shade"]["radius"] = json!(0)),
-        ),
         (
             "gather.scale",
             Box::new(|m| m["gather"]["scale"] = json!(0)),

@@ -1,9 +1,7 @@
 // 조립 가이드 한 화면의 그림. 단계 하나의 장면을 세우고(set), 순간마다 놓고(place), 겹쳐 그린다(first, more).
-//
-// 이 폴더가 그래픽 자료를 만드는 유일한 곳이고, 만든 것은 모두 장부(bag)에 있다. 화면을 떠날 때 dispose 하나로 치운다.
+// 만든 그래픽 자료는 모두 장부(bag)에 있고, 화면을 떠날 때 dispose 하나로 치운다.
 
 import {
-  type BufferGeometry,
   Group,
   Matrix4,
   Mesh,
@@ -11,24 +9,28 @@ import {
   Scene,
   Vector2,
   Vector3,
-  type WebGLRenderer,
-} from "three";
+  type WebGPURenderer,
+} from "three/webgpu";
 
 import type { Part, Step, Vec3, View } from "../contract/guide";
 import { Bag } from "./bag";
 import { type Aim, aimAt, between, Lens } from "./camera";
 import { Easel, type Sheet } from "./easel";
+import type { Drawing } from "./frame";
 import { Gear } from "./gear";
 import { Inks } from "./ink";
 import { type Eye, type Moment, REST_EYE, type Room } from "./moment";
 import { Outline } from "./outline";
 import { colorOf, LINES, type Theme, type Tone } from "./palette";
-import { newFades, Present, setFades } from "./present";
+import { Parts } from "./parts";
+import { Fades, Present } from "./present";
 import { readShapes, type Shapes } from "./shapes";
-import { shapeOf, Standing } from "./standing";
 
 /** 정지 그림 한 장에 겹치는 수 */
-export const FULL = 24;
+const FULL = 24;
+/** 바뀐 바로 그 장에 겹치는 수와, 그 뒤로 장마다 더하는 수 */
+const QUICK = 16;
+const MORE = 4;
 
 /** 세울 장면 */
 export interface Scenery {
@@ -45,51 +47,53 @@ export interface Scenery {
   from: View | null;
 }
 
+/** 같이 움직이는 묶음 하나 */
 interface Mover {
+  /** 묶음의 자리. 화살이 여기에 달려 있고, 부품은 덩어리 안에서 이 자리로 옮긴다 */
   group: Group;
-  parts: Mesh[];
+  parts: string[];
   arrows: { group: Group; at: Vector3; axis: Vector3 }[];
 }
 
-export class Stage {
-  readonly #renderer: WebGLRenderer;
-  readonly #shapes: Shapes;
+export class Stage implements Drawing {
+  readonly #renderer: WebGPURenderer;
   readonly #bag: Bag;
   readonly #scene = new Scene();
   readonly #root = new Group();
+  /** 부품이 아닌 것: 공구와 화살 */
   readonly #movers = new Group();
   readonly #glassScene = new Scene();
   readonly #glassRoot = new Group();
   readonly #lens = new Lens();
   readonly #inks: Inks;
   readonly #easel: Easel;
-  readonly #standing: Standing;
+  readonly #parts: Parts;
   readonly #gear: Gear;
   readonly #outline: Outline;
   readonly #present: Present;
-  readonly #fades = newFades();
+  readonly #fades = new Fades();
+  readonly #glassMeshes = new Map<string, Mesh>();
 
   #room: Room | null = null;
   #theme: Theme = "light";
   #scenery: Scenery | null = null;
   #moving: Mover[] = [];
-  #growing: Mesh[] = [];
+  #growing: readonly string[] = [];
   #tool: Group | null = null;
-  #glass = new Set<string>();
+  #glass: ReadonlySet<string> = new Set();
   #aim: { from: Aim | null; to: Aim } | null = null;
   #eye: Eye = REST_EYE;
   #moment: Moment | null = null;
+  #whole = false;
   #drawn = 0;
 
   /** GLB를 풀어 그림 하나를 연다 */
-  static async open(renderer: WebGLRenderer, data: ArrayBuffer, parts: Part[]): Promise<Stage> {
-    const bag = new Bag();
-    return new Stage(renderer, await readShapes(data, parts, bag), bag);
+  static async open(renderer: WebGPURenderer, data: ArrayBuffer, parts: Part[]): Promise<Stage> {
+    return new Stage(renderer, await readShapes(data, parts), new Bag());
   }
 
-  private constructor(renderer: WebGLRenderer, shapes: Shapes, bag: Bag) {
+  private constructor(renderer: WebGPURenderer, shapes: Shapes, bag: Bag) {
     this.#renderer = renderer;
-    this.#shapes = shapes;
     this.#bag = bag;
     for (const root of [this.#root, this.#glassRoot]) root.matrixAutoUpdate = false;
     this.#scene.add(this.#root);
@@ -97,10 +101,11 @@ export class Stage {
     this.#glassScene.add(this.#glassRoot);
     this.#inks = new Inks(bag);
     this.#easel = new Easel(renderer, bag);
-    this.#standing = new Standing(shapes, this.#inks, this.#root, bag);
+    this.#parts = new Parts(shapes, this.#inks, bag);
+    this.#root.add(this.#parts.batch);
     this.#gear = new Gear(this.#inks, bag);
-    this.#outline = new Outline(renderer, this.#inks, this.#fades, bag);
-    this.#present = new Present(this.#fades, bag);
+    this.#outline = new Outline(renderer, this.#easel.picture, this.#fades, bag);
+    this.#present = new Present(renderer, this.#easel.picture, this.#fades, bag);
   }
 
   dispose(): void {
@@ -113,7 +118,7 @@ export class Stage {
     this.#easel.size(Math.floor(room.width * ratio), Math.floor(room.height * ratio));
     this.#outline.size(room.width, room.height, ratio);
     this.#stroke = Math.max(1, Math.round(ratio * room.scale));
-    setFades(this.#fades, room);
+    this.#fades.set(room);
     this.#aimAgain();
   }
   #stroke = 1;
@@ -127,25 +132,25 @@ export class Stage {
     this.#paint();
   }
 
+  /** 한 번에 다 겹쳐 그리나 (그림을 찍을 때) */
+  setWhole(whole: boolean): void {
+    this.#whole = whole;
+  }
+
   /** 장면을 세운다. 앞 장면의 것은 치운다 */
   set(scenery: Scenery): void {
     this.#scenery = scenery;
     this.#clear();
     const { step, placed } = scenery;
-    for (const id of placed.keys()) {
-      if (this.#standing.isWire(id)) this.#standing.wire(id).visible = true;
-      else this.#standing.setVisible(id, true);
-    }
+    for (const id of placed.keys()) this.#parts.show(id, true);
     if (step) this.#setStep(step);
     this.#paint();
-    this.#outline.set(
-      this.#moving.map(({ group, parts }) => ({
-        from: group,
-        parts: parts.map((mesh) => mesh.geometry as BufferGeometry),
-      })),
-      this.#growing,
-      this.#tool,
-    );
+    const piece = (id: string) => this.#parts.piece(id);
+    this.#outline.set({
+      movers: this.#moving.map(({ group, parts }) => ({ from: group, parts: parts.map(piece) })),
+      wires: this.#growing.map(piece),
+      tool: this.#tool,
+    });
     this.#aimAgain();
   }
 
@@ -154,11 +159,13 @@ export class Stage {
     this.#glassRoot.clear();
     this.#glass = new Set(ids);
     for (const [id, tone] of this.#scenery?.placed ?? []) {
-      if (this.#standing.isWire(id)) continue;
-      this.#standing.setVisible(id, !ids.has(id));
+      const { look, grows } = this.#parts.part(id);
+      if (grows) continue;
+      this.#parts.show(id, !ids.has(id));
       if (!ids.has(id)) continue;
-      const { geometry, part } = shapeOf(this.#shapes, id);
-      const mesh = new Mesh(geometry, this.#inks.of(colorOf(part.look, tone, this.#theme)));
+      let mesh = this.#glassMeshes.get(id);
+      if (!mesh) this.#glassMeshes.set(id, (mesh = new Mesh(this.#parts.piece(id))));
+      mesh.material = this.#inks.of(colorOf(look, tone, this.#theme));
       mesh.frustumCulled = false;
       this.#glassRoot.add(mesh);
     }
@@ -174,7 +181,7 @@ export class Stage {
       return;
     }
     this.#moving.forEach((mover, i) => this.#placeMover(mover, step, i, moment));
-    this.#inks.grown.value = this.#growing.length ? moment.grown : 1.01;
+    for (const id of this.#growing) this.#parts.grow(id, moment.grown);
     if (this.#tool && step.tool) {
       this.#tool.visible = moment.tool !== null;
       const turn = step.tool.turns[moment.tool?.turn ?? 0];
@@ -189,19 +196,16 @@ export class Stage {
     this.#look(moment.turned);
   }
 
-  /** 처음부터 count장을 겹쳐 그려 보인다 */
-  first(count: number): void {
+  first(share: number): void {
     this.#drawn = 0;
-    this.#shots(count);
+    this.#shots(this.#whole ? FULL : Math.ceil(QUICK * share));
     this.#stamp();
     this.#show();
   }
 
-  /** 덜 겹친 그림에 count장을 더한다. 더 겹칠 것이 남았으면 true */
-  more(count: number): boolean {
-    this.#shots(Math.min(count, FULL - this.#drawn));
+  more(): void {
+    this.#shots(Math.min(MORE, FULL - this.#drawn));
     this.#show();
-    return this.#drawn < FULL;
   }
 
   get finished(): boolean {
@@ -225,9 +229,9 @@ export class Stage {
       new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2),
       this.#lens.steady(this.#room),
     );
-    const wires = [...this.#standing.wires].filter((mesh) => mesh.visible);
-    const [hit] = ray.intersectObjects([this.#standing.batch, this.#movers, ...wires], true);
-    const id = hit && (this.#standing.idOf(hit) ?? hit.object.name);
+    // 공구와 화살이 앞에 있으면 아무것도 누르지 않은 것이다
+    const [hit] = ray.intersectObjects([this.#parts.batch, this.#movers], true);
+    const id = hit && this.#parts.idOf(hit);
     if (!hit || !id) return null;
     return { id, at: hit.point.clone().applyMatrix4(this.#root.matrix.clone().invert()) };
   }
@@ -238,12 +242,10 @@ export class Stage {
   }
 
   #clear(): void {
-    // 이번 것은 낱개로 그려 그래픽 카드에 따로 올라간다. 단계를 떠날 때 내려 두면 쌓이지 않는다
-    for (const { parts } of this.#moving) for (const mesh of parts) mesh.geometry.dispose();
-    this.#standing.clear();
+    this.#parts.clear();
     this.#movers.clear();
     this.#glassRoot.clear();
-    this.#glass.clear();
+    this.#glass = new Set();
     this.#moving = [];
     this.#growing = [];
     this.#tool = null;
@@ -251,21 +253,10 @@ export class Stage {
 
   #setStep(step: Step): void {
     this.#moving = step.moves.map(({ parts, along = [] }) => {
-      const meshes = [...parts, ...along].map((id) => {
-        const mesh = new Mesh(shapeOf(this.#shapes, id).geometry);
-        mesh.name = id;
-        mesh.frustumCulled = false;
-        return mesh;
-      });
-      const group = new Group();
-      for (const mesh of meshes) group.add(mesh);
-      return { group, parts: meshes, arrows: [] };
+      return { group: new Group(), parts: [...parts, ...along], arrows: [] };
     });
-    this.#growing = (step.wires ?? []).map((id) => {
-      const mesh = this.#standing.wire(id);
-      mesh.visible = true;
-      return mesh;
-    });
+    this.#growing = step.wires ?? [];
+    for (const id of this.#own()) this.#parts.show(id, true);
     let count = 0;
     for (const mark of step.marks ?? []) {
       if (mark.kind !== "push") continue;
@@ -281,23 +272,18 @@ export class Stage {
     if (this.#tool) this.#movers.add(this.#tool);
   }
 
+  /** 이번 부품 전부 */
+  #own(): string[] {
+    return [...this.#moving.flatMap(({ parts }) => parts), ...this.#growing];
+  }
+
   #paint(): void {
     if (!this.#scenery) return;
     const { placed, moving } = this.#scenery;
-    const growing = new Set(this.#growing);
-    const color = (id: string, tone: Tone) =>
-      colorOf(shapeOf(this.#shapes, id).part.look, tone, this.#theme);
-    for (const [id, tone] of placed) {
-      if (this.#standing.isWire(id)) {
-        this.#standing.wire(id).material = this.#inks.of(color(id, tone));
-      } else this.#standing.setColor(id, color(id, tone));
-    }
-    for (const mesh of growing) {
-      mesh.material = this.#inks.of(color(mesh.name, moving), { grows: true });
-    }
-    for (const { parts } of this.#moving) {
-      for (const mesh of parts) mesh.material = this.#inks.of(color(mesh.name, moving));
-    }
+    const paint = (id: string, tone: Tone) =>
+      this.#parts.paint(id, colorOf(this.#parts.part(id).look, tone, this.#theme));
+    for (const [id, tone] of placed) paint(id, tone);
+    for (const id of this.#own()) paint(id, moving);
     if (this.#glass.size) this.setGlass(this.#glass);
   }
 
@@ -334,6 +320,8 @@ export class Stage {
       group.quaternion.identity();
       group.position.copy(away);
     }
+    group.updateMatrix();
+    for (const id of mover.parts) this.#parts.move(id, group.matrix);
     for (const arrow of mover.arrows) {
       arrow.group.position.copy(arrow.at).addScaledVector(arrow.axis, now.press);
     }
@@ -359,28 +347,22 @@ export class Stage {
   /** 이번 것의 띠를 찍는다 */
   #stamp(): void {
     if (!this.#room || !this.#scenery?.step) return;
-    this.#outline.shot(
-      {
-        scene: this.#scene,
-        stage: this.#root,
-        batch: this.#standing.batch,
-        wires: [...this.#standing.wires],
-        hide: [this.#movers, ...this.#growing],
-      },
-      this.#lens.steady(this.#room),
-      this.#moment?.moves.map((move) => move.entered) ?? [],
-    );
+    const camera = this.#lens.steady(this.#room);
+    // 가리는 것은 서 있는 부품뿐이다
+    const solid = () => {
+      this.#movers.visible = false;
+      this.#parts.drawDepth(this.#own(), () => this.#renderer.render(this.#scene, camera));
+      this.#movers.visible = true;
+    };
+    const { moves = [], grown = 1 } = this.#moment ?? {};
+    const entered = moves.map((move) => move.entered);
+    this.#outline.shot(solid, camera, this.#root.matrix, entered, grown);
   }
 
   #show(): void {
     if (!this.#room || !this.#scenery) return;
-    this.#renderer.setRenderTarget(null);
-    this.#renderer.clear();
-    this.#present.show(this.#easel);
-    if (this.#glass.size) this.#present.showGlass(this.#easel);
-    if (this.#scenery.step) {
-      this.#outline.show(this.#easel, this.#easel.picture, this.#scenery.band * this.#room.scale);
-    }
+    this.#present.show(this.#glass.size ? this.#easel.glass : null);
+    if (this.#scenery.step) this.#outline.show(this.#scenery.band * this.#room.scale);
   }
 }
 

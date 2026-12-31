@@ -149,7 +149,17 @@
         {
           "type": "string",
           "const": "rotor",
-          "description": "날개"
+          "description": "드론의 날개"
+        },
+        {
+          "type": "string",
+          "const": "board",
+          "description": "전자 기판"
+        },
+        {
+          "type": "string",
+          "const": "frost",
+          "description": "뿌옇게 비치는 아크릴"
         }
       ],
       "description": "메인 3D의 겉"
@@ -237,54 +247,13 @@
           "type": "number",
           "format": "double",
           "description": "빈 곳을 채우는 몫 (0 ~ 1)"
-        },
-        "radius": {
-          "type": "number",
-          "format": "double",
-          "description": "빛을 비출 반지름 [mm]"
-        },
-        "shade": {
-          "description": "움직이는 동안 바닥에 까는 옅은 그늘",
-          "allOf": [
-            {
-              "$ref": "#/definitions/Shade"
-            }
-          ]
         }
       },
       "required": [
         "toward",
-        "fill",
-        "radius",
-        "shade"
+        "fill"
       ],
       "description": "메인에서 비추는 자리"
-    },
-    "Shade": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "center": {
-          "type": "array",
-          "items": {
-            "type": "number",
-            "format": "double"
-          },
-          "minItems": 2,
-          "maxItems": 2,
-          "description": "가운데 [mm]: x, y"
-        },
-        "radius": {
-          "type": "number",
-          "format": "double",
-          "description": "반지름 [mm]"
-        }
-      },
-      "required": [
-        "center",
-        "radius"
-      ],
-      "description": "바닥의 그늘. 로봇과 같이 옮겨 간다"
     },
     "Gather": {
       "type": "object",

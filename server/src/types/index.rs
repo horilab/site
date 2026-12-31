@@ -41,11 +41,21 @@ pub struct GuideEntry {
     pub id: String,
     /// 화면에 보이는 이름
     pub title: String,
-    /// 단계 수
-    pub steps: u32,
+    /// 단계의 이름, 차례대로. 메인이 가이드를 받지 않고도 하던 단계를 적는다
+    pub steps: Vec<StepName>,
     pub now: Edition,
     /// 설계와 견준 상태
     pub state: DesignState,
+}
+
+/// 단계 하나의 이름
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StepName {
+    /// 바뀌지 않는 이름 (주소와 기록에 쓴다)
+    pub id: String,
+    /// 화면에 보이는 이름
+    pub title: String,
 }
 
 /// 묶음 한 판

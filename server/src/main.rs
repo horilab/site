@@ -86,7 +86,7 @@ fn index(folder: &str) -> Result<(), String> {
         let guides: Vec<String> = robot
             .guides
             .iter()
-            .map(|guide| format!("{} {}단계", guide.title, guide.steps))
+            .map(|guide| format!("{} {}단계", guide.title, guide.steps.len()))
             .collect();
         let guides = if guides.is_empty() {
             "가이드 없음".to_owned()

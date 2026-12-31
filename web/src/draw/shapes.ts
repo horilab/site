@@ -1,15 +1,20 @@
-// 부품 모양: `parts.glb`를 풀어 그릴 수 있게 만든다. 받아 오는 일은 `data`가 하고, 여기는 받은 것을 푼다.
+// 부품 모양: `parts.glb`를 풀어 그릴 수 있게 만든다.
 //
 // 선 긋기는 점마다 실린 번호(부품 번호 × 256 + 면 번호)로 한다: 번호가 다른 칸이 만나는 곳이 선이 된다. 면이 다르면 점이
 // 갈라져 있어서, 법선을 셈하면 면 안은 매끈하고 면끼리 만나는 모서리는 선다.
 
-import { Box3, BufferAttribute, BufferGeometry, type Matrix4, Mesh, Vector3 } from "three";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import {
+  Box3,
+  BufferAttribute,
+  BufferGeometry,
+  type Matrix4,
+  type Mesh,
+  Vector3,
+} from "three/webgpu";
 
 import type { Part } from "../contract/guide";
-import type { Bag } from "./bag";
+import { unpack } from "./unpack";
 
 /** 부품 번호 사이의 간격. 면 번호는 0 ~ 254이고 255는 잘린 면이다 */
 export const FACES = 256;
@@ -19,7 +24,10 @@ export const CREASE = 0.55;
 /** 부품 하나의 모양 (세계 좌표, mm) */
 export interface Shape {
   part: Part;
-  /** position, normal, number(면 번호까지 더한 번호), 자라는 것이면 grown */
+  /**
+   * position, normal, number(면 번호까지 더한 번호), grown(선이 자란 어디쯤인가. 선이 아니면 0). 한 덩어리로 묶으려고(parts.ts)
+   * 모두 같은 칸을 갖는다
+   */
   geometry: BufferGeometry;
   box: Box3;
   /** 둘레 상자의 꼭짓점 여덟 */
@@ -28,21 +36,11 @@ export interface Shape {
 
 export type Shapes = ReadonlyMap<string, Shape>;
 
-export async function readShapes(data: ArrayBuffer, parts: Part[], bag: Bag): Promise<Shapes> {
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, "");
-  gltf.scene.updateMatrixWorld(true);
-  const meshes = new Map<string, Mesh>();
-  gltf.scene.traverse((node) => {
-    // 부품의 이름은 노드에 있다. 누르면서 모양이 이름 없는 노드로 갈라져 그 밑에 달리기도 한다
-    if (node instanceof Mesh)
-      for (const name of [node.parent?.name, node.name]) meshes.set(name ?? "", node);
-  });
-
+export async function readShapes(data: ArrayBuffer, parts: Part[]): Promise<Shapes> {
+  const find = await unpack(data);
   const shapes = new Map<string, Shape>();
   parts.forEach((part, i) => {
-    const mesh = meshes.get(part.id);
-    if (!mesh) throw new Error(`parts.glb에 부품 ${part.id}의 모양이 없다`);
-    const geometry = bag.keep(toGeometry(mesh, (i + 1) * FACES, part.grows ?? false));
+    const geometry = toGeometry(find(part.id), (i + 1) * FACES, part.grows ?? false);
     geometry.computeBoundingBox();
     const box = geometry.boundingBox ?? new Box3();
     shapes.set(part.id, { part, geometry, box, corners: cornersOf(box) });
@@ -56,20 +54,24 @@ function toGeometry(mesh: Mesh, number: number, grows: boolean): BufferGeometry 
   const color = packed.getAttribute("color");
   const count = color.count;
   const numbers = new Float32Array(count);
-  const grown = grows ? new Float32Array(count) : null;
+  const grown = new Float32Array(count);
   for (let i = 0; i < count; i++) {
     numbers[i] = number + Math.round(color.getX(i) * 255);
-    if (grown) grown[i] = color.getY(i);
+    if (grows) grown[i] = color.getY(i);
   }
 
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(positions(packed, mesh.matrixWorld), 3));
   geometry.setAttribute("number", new BufferAttribute(numbers, 1));
-  if (grown) geometry.setAttribute("grown", new BufferAttribute(grown, 1));
+  geometry.setAttribute("grown", new BufferAttribute(grown, 1));
   geometry.setIndex(packed.getIndex());
-  if (grown) return toCreasedNormals(geometry, CREASE);
-  geometry.computeVertexNormals();
-  return geometry;
+  if (!grows) {
+    geometry.computeVertexNormals();
+    return geometry;
+  }
+  const loose = toCreasedNormals(geometry, CREASE);
+  const corners = loose.getAttribute("position").count;
+  return loose.setIndex(Array.from({ length: corners }, (_, i) => i));
 }
 
 function positions(packed: BufferGeometry, matrix: Matrix4): Float32Array {

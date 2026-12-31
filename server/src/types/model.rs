@@ -69,8 +69,12 @@ pub enum ModelLook {
     Wire,
     Camera,
     Glass,
-    /// 날개
+    /// 드론의 날개
     Rotor,
+    /// 전자 기판
+    Board,
+    /// 뿌옇게 비치는 아크릴
+    Frost,
 }
 
 /// 관절 하나: 앞 링크의 좌표에서 본 축과, 0도일 때 다음 링크가 놓이는 자리
@@ -106,20 +110,6 @@ pub struct ModelView {
     pub toward: Vec3,
     /// 빈 곳을 채우는 몫 (0 ~ 1)
     pub fill: f64,
-    /// 빛을 비출 반지름 [mm]
-    pub radius: f64,
-    /// 움직이는 동안 바닥에 까는 옅은 그늘
-    pub shade: Shade,
-}
-
-/// 바닥의 그늘. 로봇과 같이 옮겨 간다
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Shade {
-    /// 가운데 [mm]: x, y
-    pub center: [f64; 2],
-    /// 반지름 [mm]
-    pub radius: f64,
 }
 
 /// 모일 때 서는 자리

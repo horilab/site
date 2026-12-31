@@ -57,7 +57,20 @@ fn committed_index_is_what_the_folders_say() {
         .map(|robot| (robot.id.as_str(), robot.guides.len()))
         .collect();
     assert_eq!(seen, [("boxarm", 1), ("boxcar", 0)]);
-    assert_eq!(index.robots[0].guides[0].steps, 4);
+    let steps: Vec<_> = index.robots[0].guides[0]
+        .steps
+        .iter()
+        .map(|step| step.id.as_str())
+        .collect();
+    assert_eq!(
+        steps,
+        [
+            "servo-into-base",
+            "lid-on-servo",
+            "lid-screw",
+            "lead-to-base"
+        ]
+    );
 }
 
 #[test]

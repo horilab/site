@@ -17,7 +17,9 @@ use time::OffsetDateTime;
 
 use super::rule::{is_name, time};
 use super::{Fault, guide, model, print};
-use crate::types::{DesignState, Edition, GuideEntry, INDEX_FORMAT, Index, Model, Robot};
+use crate::types::{
+    DesignState, Edition, GuideEntry, INDEX_FORMAT, Index, Model, Robot, Step, StepName,
+};
 
 pub const INDEX_FILE: &str = "index.json";
 /// 메인에 세우는 로봇이 놓이는 폴더. 가이드의 이름으로는 쓰지 못한다
@@ -75,7 +77,7 @@ fn robot(shelf: &Path, id: String, wrong: &mut Vec<Wrong>) -> Option<(u32, Robot
     let guides = guides
         .into_iter()
         .map(|Found { edition, what, .. }| GuideEntry {
-            steps: u32::try_from(what.steps().count()).unwrap_or(u32::MAX),
+            steps: what.steps().map(name_of).collect(),
             id: what.guide,
             title: what.title,
             now: edition,
@@ -89,6 +91,13 @@ fn robot(shelf: &Path, id: String, wrong: &mut Vec<Wrong>) -> Option<(u32, Robot
         guides,
     };
     Some((model.what.order, robot))
+}
+
+fn name_of(step: &Step) -> StepName {
+    StepName {
+        id: step.id.clone(),
+        title: step.title.clone(),
+    }
 }
 
 /// 한 자리의 판을 모두 검사하고 설계가 가장 나중에 바뀐 것을 고른다

@@ -1,6 +1,6 @@
 // 보는 자리. 카메라는 늘 -y 쪽에 있고, 물체를 돌려 위와 보는 쪽을 맞춘다 (손에 든 것을 돌리듯이).
 
-import { MathUtils, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from "three";
+import { MathUtils, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from "three/webgpu";
 
 import type { View } from "../contract/guide";
 import type { Eye, Room } from "./moment";

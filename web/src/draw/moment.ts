@@ -45,14 +45,18 @@ export interface Eye {
 
 export const REST_EYE: Eye = { yaw: 0, tilt: 0, zoom: 1, pan: [0, 0] };
 
-/** 화면에서 그림이 차지하는 자리 [화면 칸]과 글 쪽으로 흐려지는 자리 (0 ~ 1) */
-export interface Room {
+/** 창의 크기와, 그 안에서 그림이 차지하는 자리 [화면 칸] */
+export interface Area {
   width: number;
   height: number;
   left: number;
   right: number;
   top: number;
   bottom: number;
+}
+
+/** 가이드 그림의 자리와 글 쪽으로 흐려지는 자리 (0 ~ 1) */
+export interface Room extends Area {
   /** 왼쪽과 아래에서 그림이 나타나기 시작하는 자리와 다 나타난 자리 */
   fadeLeft: readonly [number, number];
   fadeBottom: readonly [number, number];

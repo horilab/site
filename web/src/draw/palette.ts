@@ -1,6 +1,6 @@
 // 가이드 그림의 색. 빛을 셈하지 않는 그림이라 여기 적은 값이 그대로 화면에 나온다.
 
-import { Color, LinearSRGBColorSpace } from "three";
+import { Color, LinearSRGBColorSpace } from "three/webgpu";
 
 import type { Look } from "../contract/guide";
 

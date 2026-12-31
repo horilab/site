@@ -2,6 +2,7 @@
 //
 // 단계마다 새로 만들지 않는다. 한 번 만든 것을 장부에 두고 다시 쓴다 (단계를 넘길 때마다 모양이 쌓이지 않게).
 
+import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -12,8 +13,7 @@ import {
   Mesh,
   Quaternion,
   Vector3,
-} from "three";
-import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+} from "three/webgpu";
 
 import type { Tool } from "../contract/guide";
 import type { Bag } from "./bag";
@@ -96,7 +96,7 @@ export class Gear {
     loose.clearGroups();
     const mesh = new Mesh(
       this.#bag.keep(toCreasedNormals(loose, CREASE)),
-      this.#inks.of(color, { bothSides: true }),
+      this.#inks.of(color, true),
     );
     mesh.frustumCulled = false;
     return mesh;

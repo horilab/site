@@ -213,12 +213,7 @@ const arm: Model = {
   enter: { pose: [20, 120] },
   across: { pose: [8, 0] },
   down: { pose: [0, 6] },
-  view: {
-    toward: [0.4575, -0.8824, 0.1108],
-    fill: 0.9,
-    radius: 180,
-    shade: { center: [0, 0], radius: 60 },
-  },
+  view: { toward: [0.4575, -0.8824, 0.1108], fill: 0.9 },
   gather: { at: [0, 60, 0], turn: 0, scale: 1 },
 };
 const armShapes = [
@@ -242,12 +237,7 @@ const car: Model = {
   enter: { at: [-80, 0, 0] },
   across: { turn: [0, 0, 7] },
   down: {},
-  view: {
-    toward: [0.7639, -0.5942, 0.2517],
-    fill: 0.8,
-    radius: 140,
-    shade: { center: [0, 0], radius: 70 },
-  },
+  view: { toward: [0.7639, -0.5942, 0.2517], fill: 0.8 },
   gather: { at: [130, -90, 0], turn: -35, scale: 1 },
 };
 const carShapes = [

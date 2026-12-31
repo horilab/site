@@ -1,17 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { Bag } from "../src/draw/bag";
 import { FACES, readShapes, type Shapes } from "../src/draw/shapes";
 import { guide, shapes } from "./small";
 
 describe("누른 3D를 푼다", () => {
-  let bag: Bag;
   let read: Shapes;
   beforeEach(async () => {
-    bag = new Bag();
-    read = await readShapes(shapes(), guide.parts, bag);
+    read = await readShapes(shapes(), guide.parts);
   });
-  afterEach(() => bag.dispose());
 
   it("부품마다 제 이름의 모양이 제자리에 있다", () => {
     expect([...read.keys()]).toEqual(guide.parts.map((part) => part.id));
@@ -31,15 +27,23 @@ describe("누른 3D를 푼다", () => {
     const { array } = read.get("lead")!.geometry.getAttribute("grown");
     expect(Math.min(...array)).toBe(0);
     expect(Math.max(...array)).toBe(1);
-    expect(read.get("lid")!.geometry.hasAttribute("grown")).toBe(false);
+    expect(new Set(read.get("lid")!.geometry.getAttribute("grown").array)).toEqual(new Set([0]));
+  });
+
+  it("모두 같은 칸을 갖는다 (한 덩어리로 묶는다)", () => {
+    for (const { geometry } of read.values()) {
+      expect(Object.keys(geometry.attributes).sort()).toEqual([
+        "grown",
+        "normal",
+        "number",
+        "position",
+      ]);
+      expect(geometry.index).not.toBeNull();
+    }
   });
 
   it("없는 부품은 까닭을 말한다", async () => {
     const parts = [...guide.parts, { id: "ghost", look: "white" as const }];
-    await expect(readShapes(shapes(), parts, bag)).rejects.toThrow(/ghost/);
-  });
-
-  it("만든 모양은 모두 장부에 적힌다", () => {
-    expect(bag.size).toBe(guide.parts.length);
+    await expect(readShapes(shapes(), parts)).rejects.toThrow(/ghost/);
   });
 });
