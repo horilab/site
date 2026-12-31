@@ -1,0 +1,26 @@
+[package]
+name = "site-server"
+description = "horilab site의 서버: 묶음(3D와 단계)의 꼴과 검사, 저장, 화면의 문(/api)과 Claude의 문(/mcp) (docs/decisions/0001-site-build.md)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "site"
+path = "src/main.rs"
+
+[dependencies]
+# 화면 타입과 검사의 원본은 이 크레이트의 types다. 칸 차례를 적은 차례 그대로 낸다 (horibot-api와 같은 설정)
+schemars = { version = "=1.2.3", features = ["preserve_order"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+# 묶음의 지문: 폴더 이름이 내용의 지문이다
+sha2 = "0.11.3"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile = "3.23.0"

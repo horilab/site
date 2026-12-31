@@ -1,0 +1,177 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0,
+      "description": "꼴 번호 (MODEL_FORMAT)"
+    },
+    "robot": {
+      "type": "string",
+      "description": "로봇의 이름 (주소와 폴더)"
+    },
+    "pieces": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Piece"
+      }
+    },
+    "joints": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Joint"
+      },
+      "description": "관절. 비어 있으면 통째로 선 로봇이다"
+    },
+    "pose": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "format": "double"
+      },
+      "description": "세워 두는 자세의 관절각 [도]"
+    },
+    "enter": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "format": "double"
+      },
+      "description": "화면에 들어올 때 시작하는 자세의 관절각 [도]"
+    },
+    "view": {
+      "$ref": "#/definitions/ModelView"
+    }
+  },
+  "required": [
+    "format",
+    "robot",
+    "pieces",
+    "view"
+  ],
+  "description": "메인에 세우는 가벼운 3D 하나 (`model.json`). 모양은 `model.glb`에 있다",
+  "title": "Model",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "Piece": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "`model.glb`의 이름"
+        },
+        "look": {
+          "$ref": "#/definitions/ModelLook"
+        },
+        "link": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0,
+          "description": "붙은 링크. 0은 서 있는 받침이고 k는 k번째 관절이 돌리는 것이다"
+        },
+        "turns": {
+          "type": "boolean",
+          "description": "다음 관절과 같이 도는 것 (그 관절의 출력 쪽 부품)"
+        }
+      },
+      "required": [
+        "id",
+        "look",
+        "link"
+      ],
+      "description": "같은 겉으로 된 덩어리 하나"
+    },
+    "ModelLook": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "white",
+            "black",
+            "letter",
+            "servo",
+            "metal",
+            "wire",
+            "camera",
+            "glass"
+          ]
+        },
+        {
+          "type": "string",
+          "const": "rotor",
+          "description": "날개"
+        }
+      ],
+      "description": "메인 3D의 겉"
+    },
+    "Joint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "axis": {
+          "$ref": "#/definitions/Vec3"
+        },
+        "center": {
+          "$ref": "#/definitions/Vec3"
+        },
+        "zero": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "description": "0도일 때의 4×4 행렬, 줄마다 넷씩"
+        }
+      },
+      "required": [
+        "axis",
+        "center",
+        "zero"
+      ],
+      "description": "관절 하나: 앞 링크의 좌표에서 본 축과, 0도일 때 다음 링크가 놓이는 자리"
+    },
+    "Vec3": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "format": "double"
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "자리 [mm]나 방향 (단위 벡터): x, y, z"
+    },
+    "ModelView": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "toward": {
+          "description": "물체에서 눈 쪽으로 가는 방향",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            }
+          ]
+        },
+        "fill": {
+          "type": "number",
+          "format": "double",
+          "description": "빈 곳을 채우는 몫 (0 ~ 1)"
+        },
+        "radius": {
+          "type": "number",
+          "format": "double",
+          "description": "빛을 비출 반지름 [mm]"
+        }
+      },
+      "required": [
+        "toward",
+        "fill",
+        "radius"
+      ],
+      "description": "메인에서 비추는 자리"
+    }
+  }
+}

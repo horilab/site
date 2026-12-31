@@ -1,0 +1,199 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0,
+      "description": "꼴 번호 (INDEX_FORMAT)"
+    },
+    "robots": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Robot"
+      },
+      "description": "메인에 놓는 차례대로"
+    },
+    "map": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Edition"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "전체 지도의 지금 판. 꼴은 6단계에서 정한다"
+    }
+  },
+  "required": [
+    "format",
+    "robots"
+  ],
+  "description": "지금 판을 가리키는 파일. 올리기 도구가 폴더를 훑어 다시 만들고, 손으로 고치지 않는다",
+  "title": "Index",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "Robot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "주소와 폴더의 이름 (예: `horibot`)"
+        },
+        "title": {
+          "type": "string",
+          "description": "화면에 보이는 이름 (예: 호리봇)"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Edition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "메인에 세우는 3D. 없으면 이름만 보인다"
+        },
+        "guides": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/GuideEntry"
+          },
+          "description": "조립 가이드. 없으면 \"조립 가이드가 아직 없습니다\"만 보인다"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "guides"
+      ],
+      "description": "로봇 하나. 더하는 일은 묶음 폴더를 더하는 일이고 코드는 고치지 않는다"
+    },
+    "Edition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "print": {
+          "type": "string",
+          "description": "내용의 지문이자 폴더 이름"
+        },
+        "made_at": {
+          "type": "string",
+          "description": "이 판의 설계가 마지막으로 바뀐 때 (RFC 3339)"
+        }
+      },
+      "required": [
+        "print",
+        "made_at"
+      ],
+      "description": "묶음 한 판"
+    },
+    "GuideEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "주소와 폴더의 이름 (예: `season-2`)"
+        },
+        "title": {
+          "type": "string",
+          "description": "화면에 보이는 이름"
+        },
+        "steps": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "단계 수"
+        },
+        "now": {
+          "description": "지금 판",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Edition"
+            }
+          ]
+        },
+        "before": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Edition"
+          },
+          "description": "앞 판, 새것부터. 되돌릴 때 쓴다"
+        },
+        "state": {
+          "description": "설계와 견준 상태",
+          "allOf": [
+            {
+              "$ref": "#/definitions/DesignState"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "steps",
+        "now",
+        "state"
+      ],
+      "description": "가이드 하나의 지금 판과 앞 판"
+    },
+    "DesignState": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "same"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false,
+          "description": "설계와 같다"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "making"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false,
+          "description": "설계가 바뀌어 새 판을 만드는 중이다"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "differs"
+            },
+            "reason": {
+              "type": "string",
+              "description": "막힌 까닭"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "description": "설계는 바뀌었는데 새 판이 검사를 지나지 못했다. 앞 판을 보이고 있다"
+        }
+      ],
+      "description": "지금 판이 설계와 같은가"
+    }
+  }
+}

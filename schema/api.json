@@ -1,0 +1,445 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "state": {
+      "description": "`GET /api/state`의 답",
+      "allOf": [
+        {
+          "$ref": "#/definitions/GuideState"
+        }
+      ]
+    },
+    "done": {
+      "description": "`POST /api/done`",
+      "allOf": [
+        {
+          "$ref": "#/definitions/DoneChange"
+        }
+      ]
+    },
+    "here": {
+      "description": "`POST /api/here`",
+      "allOf": [
+        {
+          "$ref": "#/definitions/HereChange"
+        }
+      ]
+    },
+    "note": {
+      "description": "`POST /api/note`",
+      "allOf": [
+        {
+          "$ref": "#/definitions/NoteChange"
+        }
+      ]
+    },
+    "event": {
+      "description": "`GET /api/events`가 보내는 것",
+      "allOf": [
+        {
+          "$ref": "#/definitions/Event"
+        }
+      ]
+    },
+    "health": {
+      "description": "`GET /api/health`의 답",
+      "allOf": [
+        {
+          "$ref": "#/definitions/Health"
+        }
+      ]
+    }
+  },
+  "required": [
+    "state",
+    "done",
+    "here",
+    "note",
+    "event",
+    "health"
+  ],
+  "description": "문마다 오가는 것. 정의 파일의 뿌리이고, 이 꼴 자체를 주고받지는 않는다",
+  "title": "Api",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "GuideState": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "done": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Done"
+          },
+          "description": "완료한 단계. 취소한 것은 없다"
+        },
+        "here": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Here"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "지금 보는 단계. 아직 연 적이 없으면 없다"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Note"
+          },
+          "description": "단계마다 마지막 메모. 지운 것은 없다"
+        },
+        "asks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Ask"
+          },
+          "description": "물음과 답, 오래된 것부터"
+        }
+      },
+      "required": [
+        "done",
+        "notes",
+        "asks"
+      ],
+      "description": "가이드 하나에 적힌 것 전부"
+    },
+    "Done": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "type": "string"
+        },
+        "print": {
+          "type": "string",
+          "description": "완료할 때의 단계 지문"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339"
+        }
+      },
+      "required": [
+        "step",
+        "print",
+        "at"
+      ],
+      "description": "완료한 단계 하나"
+    },
+    "Here": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "description": "이 단계를 보기 시작한 때 (RFC 3339)"
+        }
+      },
+      "required": [
+        "step",
+        "at"
+      ],
+      "description": "지금 보는 단계. 2초 넘게 머문 단계만 적고, 화면이 둘이면 마지막에 넘긴 쪽이다"
+    },
+    "Note": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339"
+        }
+      },
+      "required": [
+        "step",
+        "text",
+        "at"
+      ],
+      "description": "메모 하나"
+    },
+    "Ask": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "step": {
+          "type": "string"
+        },
+        "question": {
+          "type": "string"
+        },
+        "answer": {
+          "type": "string"
+        },
+        "verdict": {
+          "$ref": "#/definitions/Verdict"
+        },
+        "photos": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "description": "같이 보낸 사진 (`GET /api/photo/<번호>`)"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339"
+        }
+      },
+      "required": [
+        "id",
+        "step",
+        "question",
+        "answer",
+        "verdict",
+        "at"
+      ],
+      "description": "물음과 답 하나. Claude가 적고 화면의 그 단계에 뜬다"
+    },
+    "Verdict": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "right",
+          "description": "맞게 됐다"
+        },
+        {
+          "type": "string",
+          "const": "fix",
+          "description": "고쳐야 한다"
+        },
+        {
+          "type": "string",
+          "const": "look_more",
+          "description": "사진으로 알 수 없어 더 봐야 한다"
+        }
+      ],
+      "description": "답의 갈래"
+    },
+    "DoneChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "화면이 붙인 번호 (UUID). 같은 번호는 한 번만 적힌다"
+        },
+        "guide": {
+          "type": "string",
+          "description": "`<로봇>/<가이드>`"
+        },
+        "change": {
+          "$ref": "#/definitions/DoneKind"
+        },
+        "at": {
+          "type": "string",
+          "description": "화면에서 누른 때 (RFC 3339). 나중에 보내도 누른 때가 남는다"
+        }
+      },
+      "required": [
+        "key",
+        "guide",
+        "change",
+        "at"
+      ],
+      "description": "완료를 바꾼다. 사용자만 누르고, Claude에게는 이것을 바꾸는 도구를 주지 않는다"
+    },
+    "DoneKind": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "done"
+            },
+            "step": {
+              "type": "string"
+            },
+            "print": {
+              "type": "string",
+              "description": "지금 판의 단계 지문"
+            }
+          },
+          "required": [
+            "kind",
+            "step",
+            "print"
+          ],
+          "description": "완료했다"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "undone"
+            },
+            "step": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "step"
+          ],
+          "description": "완료를 취소했다"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "restart"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false,
+          "description": "처음부터 다시: 모든 단계의 완료를 지운다. 앞의 기록은 남는다"
+        }
+      ],
+      "description": "완료를 어떻게 바꾸나"
+    },
+    "HereChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "guide": {
+          "type": "string",
+          "description": "`<로봇>/<가이드>`"
+        },
+        "step": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "description": "이 단계를 보기 시작한 때 (RFC 3339)"
+        }
+      },
+      "required": [
+        "guide",
+        "step",
+        "at"
+      ],
+      "description": "보는 단계를 바꾼다"
+    },
+    "NoteChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "화면이 붙인 번호 (UUID)"
+        },
+        "guide": {
+          "type": "string",
+          "description": "`<로봇>/<가이드>`"
+        },
+        "step": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "description": "RFC 3339"
+        }
+      },
+      "required": [
+        "key",
+        "guide",
+        "step",
+        "text",
+        "at"
+      ],
+      "description": "메모를 적는다. 빈 글은 지운 것이고, 앞에 적은 글은 기록에 남는다"
+    },
+    "Event": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "state"
+            },
+            "guide": {
+              "type": "string"
+            },
+            "state": {
+              "$ref": "#/definitions/GuideState"
+            }
+          },
+          "required": [
+            "kind",
+            "guide",
+            "state"
+          ],
+          "description": "가이드 하나의 전체 상태"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "index"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false,
+          "description": "묶음의 지금 판이 바뀌었다. 열려 있는 가이드는 저절로 갈아 끼우지 않고 알리기만 한다"
+        }
+      ],
+      "description": "바뀐 것을 열려 있는 화면에 바로 알린다. 끊겼다 붙으면 `state`부터 다시 온다"
+    },
+    "Health": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "string",
+          "description": "서버의 판"
+        },
+        "database": {
+          "type": "boolean",
+          "description": "DB에 닿는가"
+        },
+        "bundles": {
+          "type": "boolean",
+          "description": "묶음을 읽을 수 있는가"
+        }
+      },
+      "required": [
+        "version",
+        "database",
+        "bundles"
+      ],
+      "description": "서버가 괜찮은가"
+    }
+  }
+}

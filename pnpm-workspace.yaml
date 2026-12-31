@@ -1,0 +1,7 @@
+# 화면(web)과 이 PC에서 도는 도구(tools)
+packages:
+  - web
+  - tools
+
+# 올린 지 일주일이 안 된 판은 받지 않는다 [분] (펜던트, 젠가 화면과 같은 규칙)
+minimumReleaseAge: 10080

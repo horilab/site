@@ -1,0 +1,13 @@
+# 생성물
+build/
+target/
+dist/
+*.tsbuildinfo
+
+# 꾸러미
+node_modules/
+
+# 개인 설정과 비밀 값 (도메인, 주소, 비밀번호는 NAS와 PC의 .env에만 둔다)
+.env
+.claude/settings.local.json
+docs-local/

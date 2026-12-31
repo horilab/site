@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+
+import type { Step } from "../src/contract/guide";
+import { HOOKED, momentAt, still, timetable } from "../src/guide/logic/time";
+import { step } from "./small";
+
+const screw = step("lid-screw");
+const wire = step("lead-to-base");
+
+/** 나사 셋을 차례로 조이는 단계 */
+const three: Step = {
+  ...screw,
+  moves: [0, 1, 2].map(() => screw.moves[0]!),
+  tool: {
+    ...screw.tool!,
+    turns: [0, 1, 2].map((moves) => ({ ...screw.tool!.turns[0]!, moves })),
+  },
+};
+
+describe("정지 그림", () => {
+  it("이번 것은 끼우기 전의 자리에 떨어져 있다", () => {
+    const { moves, tool, turned } = still(step("servo-into-base"));
+    expect(moves).toEqual([expect.objectContaining({ left: 20, entered: 0, spun: 0 })]);
+    expect(tool).toBeNull();
+    expect(turned).toBe(1);
+  });
+
+  it("나사는 첫째만 렌치가 돌리는 중이고 나머지는 떨어져 있다", () => {
+    const { moves, tool } = still(three);
+    expect(moves.map((move) => move.entered)).toEqual([1, 0, 0]);
+    expect(moves[0]!.left).toBeCloseTo(HOOKED * 0.4);
+    expect(moves[1]!.left).toBe(18);
+    expect(tool).toMatchObject({ turn: 0 });
+    expect(tool!.lift).toBeCloseTo(moves[0]!.left);
+  });
+
+  it("선은 다 이어진 모습이다", () => {
+    expect(still(wire).grown).toBeGreaterThan(1);
+  });
+});
+
+describe("움직임", () => {
+  it.each(["servo-into-base", "lid-on-servo", "lid-screw", "lead-to-base"])(
+    "%s: 떨어진 데서 시작해 제자리에서 끝난다",
+    (id) => {
+      const one = step(id);
+      const table = timetable(one);
+      const start = momentAt(one, table, table.apart);
+      const end = momentAt(one, table, table.end);
+      for (const [i, move] of one.moves.entries()) {
+        expect(start.moves[i]!.left).toBe(move.path.reduce((sum, leg) => sum + leg.length, 0));
+        expect(end.moves[i]!.left).toBeCloseTo(0);
+      }
+      expect(end.grown).toBeGreaterThan(1);
+      expect(table.rest).toBeGreaterThan(table.end);
+    },
+  );
+
+  it("뒤집는 단계는 앞 단계의 방향에서 시작한다", () => {
+    const table = timetable(wire);
+    expect(momentAt(wire, table, 0).turned).toBe(0);
+    expect(momentAt(wire, table, table.apart).turned).toBe(1);
+    expect(momentAt(screw, timetable(screw), 0).turned).toBe(1);
+  });
+
+  it("나사는 손으로 건 높이까지 내려온 뒤, 렌치가 차례대로 조인다", () => {
+    const table = timetable(three);
+    const hooked = momentAt(three, table, table.turn);
+    expect(hooked.moves.map((move) => move.left)).toEqual([HOOKED, HOOKED, HOOKED]);
+    for (const turn of [0, 1, 2]) {
+      const { tool, moves } = momentAt(three, table, table.turn + (turn + 0.99) * table.perTurn);
+      expect(tool!.turn).toBe(turn);
+      expect(moves.map((move) => move.left < 0.01)).toEqual([0, 1, 2].map((i) => i <= turn));
+    }
+  });
+
+  it("렌치는 조일 때가 되어서야 나온다", () => {
+    const table = timetable(three);
+    expect(momentAt(three, table, table.turn - 0.05).tool).toBeNull();
+    expect(momentAt(three, table, table.turn).tool).not.toBeNull();
+  });
+
+  it("다 못 도는 자리에서는 정해진 각도를 벗어나지 않는다", () => {
+    const [turn] = screw.tool!.turns;
+    const narrow = { ...screw, tool: { ...screw.tool!, turns: [{ ...turn!, from: 40, arc: 60 }] } };
+    const table = timetable(narrow);
+    for (let t = table.turn; t <= table.end; t += 0.01) {
+      const { angle } = momentAt(narrow, table, t).tool!;
+      expect(angle).toBeGreaterThanOrEqual(40);
+      expect(angle).toBeLessThanOrEqual(100);
+    }
+  });
+});

@@ -1,0 +1,11 @@
+pnpm-lock.yaml
+build/
+target/
+**/dist/
+# 뽑은 파일
+schema/
+fixtures/
+web/src/contract/
+# 글은 손으로 줄을 맞춘다
+*.md
+gate/

@@ -1,0 +1,5 @@
+# horibot과 같은 판을 쓴다. 올릴 때는 따로 검토한다.
+[toolchain]
+channel = "1.99.1"
+profile = "minimal"
+components = ["rustfmt", "clippy", "rust-src"]

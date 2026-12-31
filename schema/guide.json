@@ -1,0 +1,899 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0,
+      "description": "꼴 번호 (GUIDE_FORMAT)"
+    },
+    "robot": {
+      "type": "string",
+      "description": "로봇의 이름 (주소와 폴더, 예: `horibot`)"
+    },
+    "guide": {
+      "type": "string",
+      "description": "가이드의 이름 (주소와 폴더, 예: `season-2`)"
+    },
+    "title": {
+      "type": "string",
+      "description": "화면에 보이는 이름"
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Part"
+      },
+      "description": "`parts.glb`에 든 부품 전부"
+    },
+    "chapters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Chapter"
+      },
+      "description": "장. 단계는 여기에 적힌 차례대로 이어진다"
+    },
+    "overview": {
+      "description": "차례 화면에서 전체를 비추는 자리",
+      "allOf": [
+        {
+          "$ref": "#/definitions/View"
+        }
+      ]
+    },
+    "removed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "앞 판에 있었고 이번에 없앤 단계의 이름. 여기에 적지 않고 사라진 단계는 검사가 막는다"
+    }
+  },
+  "required": [
+    "format",
+    "robot",
+    "guide",
+    "title",
+    "parts",
+    "chapters",
+    "overview"
+  ],
+  "description": "조립 가이드 하나",
+  "title": "Guide",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "Part": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "`parts.glb`의 이름"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "눌렀을 때 뜨는 이름. 없으면 이름을 띄우지 않는다"
+        },
+        "look": {
+          "description": "무엇으로 된 것인가 (색)",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Look"
+            }
+          ]
+        },
+        "grows": {
+          "type": "boolean",
+          "description": "선처럼 자라며 그려지는 것: 모양의 점마다 시작에서 끝까지 어디쯤인지가 실려 있다"
+        },
+        "passing": {
+          "type": "boolean",
+          "description": "어느 단계에서만 잠깐 보이는 것. 차례 화면의 전체 그림에는 넣지 않는다"
+        }
+      },
+      "required": [
+        "id",
+        "look"
+      ],
+      "description": "부품 하나. 모양은 `parts.glb`에 같은 이름으로 들어 있다"
+    },
+    "Look": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "servo",
+            "metal",
+            "wire",
+            "camera"
+          ]
+        },
+        {
+          "type": "string",
+          "const": "white",
+          "description": "흰 출력물"
+        },
+        {
+          "type": "string",
+          "const": "black",
+          "description": "검은 출력물"
+        },
+        {
+          "type": "string",
+          "const": "letter",
+          "description": "출력물에 새긴 글자"
+        },
+        {
+          "type": "string",
+          "const": "tie",
+          "description": "찍찍이"
+        }
+      ],
+      "description": "부품의 겉. 화면의 색표가 이 이름으로 색을 고른다"
+    },
+    "Chapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "바뀌지 않는 이름 (영어 소문자, 숫자, 붙임표)"
+        },
+        "title": {
+          "type": "string",
+          "description": "화면에 보이는 이름"
+        },
+        "about": {
+          "type": "string",
+          "description": "무엇을 만드는 장인지 한 줄"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Step"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "about",
+        "steps"
+      ],
+      "description": "장 하나 (예: 받침, 어깨)"
+    },
+    "Step": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "바뀌지 않는 이름 (영어 소문자, 숫자, 붙임표). 완료와 메모가 이 이름에 붙으므로 순서나 글을 고쳐도\n바꾸지 않는다. 몇 번째인지는 화면이 센다"
+        },
+        "print": {
+          "type": "string",
+          "description": "단계의 지문: 끼우는 부품의 모양, 나사의 규격과 개수, 공구, 끼우는 방향. 글과 비추는 자리는 넣지 않는다.\n완료한 뒤에 하는 일이 달라졌는지 이것으로 안다"
+        },
+        "title": {
+          "type": "string",
+          "description": "제목"
+        },
+        "todo": {
+          "type": "string",
+          "description": "할 일"
+        },
+        "caution": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "조심할 것"
+        },
+        "placed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "이미 서 있는 부품"
+        },
+        "moves": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Move"
+          },
+          "description": "이번에 끼우는 것. 한 묶음이 통째로 움직인다"
+        },
+        "wires": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "이번에 지나가는 선 (자라며 그려진다)"
+        },
+        "path_from": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "끼우는 길의 화살표가 시작하는 자리. 없으면 화면이 모양에서 셈한다"
+        },
+        "view": {
+          "description": "비추는 자리",
+          "allOf": [
+            {
+              "$ref": "#/definitions/View"
+            }
+          ]
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Use"
+          },
+          "description": "이번에 쓰는 것"
+        },
+        "joins": {
+          "type": "boolean",
+          "description": "앞에서 만든 묶음을 올리는 단계: 이번 것을 한 색으로 칠하지 않고 테두리만 두른다"
+        },
+        "flips": {
+          "type": "boolean",
+          "description": "앞 단계에서 손에 든 것을 뒤집어 이어 가는 단계"
+        },
+        "tool": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Tool"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "조이는 공구"
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Mark"
+          },
+          "description": "그림 위의 표"
+        },
+        "compare": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Compare"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "맞는 모습과 틀린 모습의 작은 그림"
+        }
+      },
+      "required": [
+        "id",
+        "print",
+        "title",
+        "todo",
+        "placed",
+        "moves",
+        "view",
+        "uses"
+      ],
+      "description": "단계 하나: 그림 한 장"
+    },
+    "Move": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "along": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "묶음에 딸려 오는 것 (이미 꽂혀 있는 선). 같이 움직이지만 길의 화살표는 이것을 보지 않는다"
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Leg"
+          },
+          "description": "제자리에서 빼낼 때 지나는 길의 마디. 끼울 때는 거꾸로 온다"
+        }
+      },
+      "required": [
+        "parts",
+        "path"
+      ],
+      "description": "같이 움직이는 부품 한 묶음과 그 길"
+    },
+    "Leg": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "가는 방향",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            }
+          ]
+        },
+        "length": {
+          "type": "number",
+          "format": "double",
+          "description": "가는 거리 [mm]"
+        }
+      },
+      "required": [
+        "dir",
+        "length"
+      ],
+      "description": "곧은 길 한 마디"
+    },
+    "Vec3": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "format": "double"
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "자리 [mm]나 방향 (단위 벡터): x, y, z"
+    },
+    "View": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "up": {
+          "description": "화면에서 위로 둘 방향",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            }
+          ]
+        },
+        "toward": {
+          "description": "물체에서 보는 눈 쪽으로 가는 방향",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            }
+          ]
+        },
+        "center": {
+          "description": "가운데에 둘 자리 [mm]",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            }
+          ]
+        },
+        "width": {
+          "type": "number",
+          "format": "double",
+          "description": "보여야 하는 폭 [mm]"
+        },
+        "height": {
+          "type": "number",
+          "format": "double",
+          "description": "보여야 하는 높이 [mm]"
+        }
+      },
+      "required": [
+        "up",
+        "toward",
+        "center",
+        "width",
+        "height"
+      ],
+      "description": "비추는 자리"
+    },
+    "Use": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/definitions/UseKind"
+        },
+        "name": {
+          "type": "string",
+          "description": "이름 (예: 볼트)"
+        },
+        "spec": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "규격이나 딸린 말 (예: M3 × 10)"
+        },
+        "count": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "개수"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "그림에 그릴 부품. 공구는 비운다 (`tool`에서 그린다)"
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "count"
+      ],
+      "description": "이번에 쓰는 것 한 줄: 그림, 규격, 개수"
+    },
+    "UseKind": {
+      "type": "string",
+      "enum": [
+        "part",
+        "screw",
+        "nut",
+        "tool"
+      ],
+      "description": "쓰는 것의 갈래. 나사끼리는 그림의 크기 비율이 같고, 나사와 너트와 공구는 규격을 앞에 보인다"
+    },
+    "Tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/definitions/ToolKind"
+        },
+        "size": {
+          "type": "number",
+          "format": "double",
+          "description": "육각의 맞변 사이 [mm]"
+        },
+        "long": {
+          "type": "number",
+          "format": "double",
+          "description": "나사에 꽂히는 쪽의 길이 [mm]"
+        },
+        "short": {
+          "type": "number",
+          "format": "double",
+          "description": "렌치는 짧은 팔의 길이, 드라이버는 손잡이의 반지름 [mm]"
+        },
+        "turns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Turn"
+          },
+          "description": "조이는 차례대로 나사마다 하나"
+        }
+      },
+      "required": [
+        "kind",
+        "size",
+        "long",
+        "short",
+        "turns"
+      ],
+      "description": "조이는 공구와 그것이 도는 자리"
+    },
+    "ToolKind": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "hex_key",
+          "description": "ㄱ자 육각렌치"
+        },
+        {
+          "type": "string",
+          "const": "hex_driver",
+          "description": "곧은 육각 드라이버"
+        }
+      ],
+      "description": "공구의 갈래"
+    },
+    "Turn": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "description": "공구 끝이 닿는 자리 [mm]",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            }
+          ]
+        },
+        "axis": {
+          "description": "나사에서 공구 쪽으로 가는 방향",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            }
+          ]
+        },
+        "zero": {
+          "description": "각도 0에서 렌치의 짧은 팔이 가리키는 방향",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            }
+          ]
+        },
+        "from": {
+          "type": "number",
+          "format": "double",
+          "description": "돌 수 있는 자리의 시작 [도]"
+        },
+        "arc": {
+          "type": "number",
+          "format": "double",
+          "description": "돌 수 있는 만큼 [도]. 360이면 한 바퀴를 다 돈다"
+        },
+        "moves": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0,
+          "description": "이 나사가 든 묶음 (`moves`의 차례)"
+        }
+      },
+      "required": [
+        "at",
+        "axis",
+        "zero",
+        "from",
+        "arc",
+        "moves"
+      ],
+      "description": "나사 하나를 조이는 자리"
+    },
+    "Mark": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "push"
+            },
+            "moves": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0,
+              "description": "붙은 묶음 (`moves`의 차례)"
+            },
+            "at": {
+              "$ref": "#/definitions/Vec3"
+            },
+            "axis": {
+              "$ref": "#/definitions/Vec3"
+            },
+            "radius": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "required": [
+            "kind",
+            "moves",
+            "at",
+            "axis",
+            "radius"
+          ],
+          "description": "손으로 누르는 자리의 굵은 화살"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "avoid"
+            },
+            "moves": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0,
+              "description": "붙은 묶음 (`moves`의 차례)"
+            },
+            "at": {
+              "$ref": "#/definitions/Vec3"
+            }
+          },
+          "required": [
+            "kind",
+            "moves",
+            "at"
+          ],
+          "description": "누르면 안 되는 자리"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "hold"
+            },
+            "at": {
+              "$ref": "#/definitions/Vec3"
+            },
+            "axis": {
+              "$ref": "#/definitions/Vec3"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "at",
+            "axis",
+            "text"
+          ],
+          "description": "손으로 받치는 자리"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "word"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "description": "공구 끝의 말 (예: 살짝만)"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "to"
+            },
+            "at": {
+              "$ref": "#/definitions/Vec3"
+            },
+            "dir": {
+              "$ref": "#/definitions/Vec3"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "at",
+            "dir",
+            "text"
+          ],
+          "description": "선 끝이 가는 곳"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "span"
+            },
+            "a": {
+              "$ref": "#/definitions/Vec3"
+            },
+            "b": {
+              "$ref": "#/definitions/Vec3"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "a",
+            "b",
+            "text"
+          ],
+          "description": "두 자리 사이의 길이"
+        }
+      ],
+      "description": "그림 위의 표"
+    },
+    "Compare": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "around": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "둘레 (옅은 색)"
+        },
+        "against": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "맞닿는 것 (짙은 회색)"
+        },
+        "shown": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "이번 것 (맞으면 파랑, 틀리면 빨강)"
+        },
+        "cut": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Cut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "잘라 볼 면: 방향과 원점에서의 거리 (dir · p + d ≥ 0인 쪽이 남는다)"
+        },
+        "view": {
+          "$ref": "#/definitions/CompareView"
+        },
+        "wrong": {
+          "$ref": "#/definitions/Wrong"
+        }
+      },
+      "required": [
+        "around",
+        "shown",
+        "view",
+        "wrong"
+      ],
+      "description": "맞는 모습과 틀린 모습. 같은 장면을 두 번 그리고, 틀린 쪽은 `wrong`대로 옮겨 놓는다"
+    },
+    "Cut": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "$ref": "#/definitions/Vec3"
+        },
+        "d": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "dir",
+        "d"
+      ],
+      "description": "잘라 볼 면"
+    },
+    "CompareView": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "toward": {
+          "description": "물체에서 눈 쪽으로 가는 방향",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            }
+          ]
+        },
+        "right": {
+          "description": "화면에서 오른쪽으로 둘 방향",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            }
+          ]
+        },
+        "center": {
+          "description": "가운데 [mm]",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            }
+          ]
+        },
+        "half": {
+          "type": "number",
+          "format": "double",
+          "description": "가운데에서 가장자리까지 [mm]"
+        }
+      },
+      "required": [
+        "toward",
+        "right",
+        "center",
+        "half"
+      ],
+      "description": "작은 그림을 비추는 자리"
+    },
+    "Wrong": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "어긋난 부품. 비우면 `shown` 전부"
+        },
+        "tilt": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Tilt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shift": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "옮겨 간 양 [mm]"
+        }
+      },
+      "description": "틀린 모습: 무엇이 어떻게 어긋났나"
+    },
+    "Tilt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "axis": {
+          "$ref": "#/definitions/Vec3"
+        },
+        "center": {
+          "description": "도는 가운데 [mm]",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            }
+          ]
+        },
+        "angle": {
+          "type": "number",
+          "format": "double",
+          "description": "도는 양 [도]"
+        }
+      },
+      "required": [
+        "axis",
+        "center",
+        "angle"
+      ],
+      "description": "기울어진 모습"
+    }
+  }
+}
