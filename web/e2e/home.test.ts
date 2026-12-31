@@ -2,50 +2,20 @@
 
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { Chrome, type Page } from "../../tools/src/chrome";
+import type { Page } from "../../tools/src/chrome";
 import { index } from "../test/small";
-import { openSite, type Site } from "./shelf";
+import { DRAWN, picture, still, visits } from "./visit";
 
-const SIZE = { width: 1200, height: 600 };
-const DRAWN = `document.querySelector("[data-drawn] canvas")`;
 const CURRENT = `document.querySelector("nav [aria-current=true]").textContent`;
 const GO = `document.querySelector("main a[href*='boxes']")`;
-/** 그래픽 카드에 맡긴 일과 다음 장을 부른 수를 센다 */
-const COUNT = `
-  window.busy = 0;
-  const count = (home, name) => {
-    const real = home[name];
-    home[name] = function (...given) { window.busy++; return real.apply(this, given); };
-  };
-  count(window, "requestAnimationFrame");
-  if (window.GPUQueue) count(GPUQueue.prototype, "submit");
-`;
 
-let site: Site;
-let chrome: Chrome;
+const visit = visits({ width: 1200, height: 600 });
 let page: Page;
-beforeAll(async () => {
-  [site, chrome] = await Promise.all([openSite(), Chrome.open()]);
-});
-afterAll(async () => {
-  await Promise.all([site?.close(), chrome?.close()]);
-});
 beforeEach(async () => {
-  await page?.close();
-  page = await chrome.page({ ...SIZE, before: COUNT });
-  await page.open(site.url, DRAWN);
+  page = await visit("");
 });
-
-/** 다 겹쳐 멎을 때까지 */
-async function still(): Promise<void> {
-  for (let before = -1, now = 0; before !== now;) {
-    before = now;
-    await sleep(200);
-    now = await page.run("busy");
-  }
-}
 
 describe("메인", () => {
   it("로봇과 지도가 목록에 서고, 다 그리면 아무 일도 하지 않는다", async () => {
@@ -55,11 +25,10 @@ describe("메인", () => {
     expect(names).toEqual([...index.robots.map(({ title }) => title), "전체 지도"]);
     expect(await page.run(CURRENT)).toBe(index.robots[0]!.title);
 
-    await still();
+    await still(page);
     const before = await page.run("busy");
     await sleep(1000);
     expect(await page.run("busy")).toBe(before);
-    expect(page.faults).toEqual([]);
   });
 
   it("글쇠, 휠, 누르기로 넘긴다", async () => {
@@ -79,48 +48,57 @@ describe("메인", () => {
     // 가리키는 곳도 조금 따라가므로 같은 곳을 가리킨 그림끼리 견준다
     const pointing = async () => {
       await page.mouse("move", 1000, 300);
-      await still();
-      return page.shot();
+      return picture(page);
     };
     const before = await pointing();
-    expect((await pointing()).equals(before)).toBe(true);
+    expect((await pointing()) === before).toBe(true);
     await page.mouse("down", 1000, 300);
     await page.mouse("move", 1060, 300);
     await page.mouse("up", 1060, 300);
-    expect((await pointing()).equals(before)).toBe(false);
+    expect((await pointing()) === before).toBe(false);
   });
 
-  it("하던 가이드가 있으면 그 단계로 이어 간다", async () => {
-    expect(await page.run(`${GO}.getAttribute("href")`)).toBe("/boxarm/boxes/servo-into-base");
-    const [{ steps, now }] = index.robots[0]!.guides as [(typeof index.robots)[0]["guides"][0]];
-    const kept = {
-      seen: now.print,
-      here: { step: steps[2]!.id, at: "2026-12-31T19:00:00+09:00" },
-      done: [],
-      notes: [],
-      asks: [],
-    };
-    const state = JSON.stringify({ state: { "boxarm/boxes": kept }, version: 0 });
-    await page.run(`localStorage.setItem("site.progress", ${JSON.stringify(state)})`);
-    await page.open(site.url, DRAWN);
-    expect(await page.run(`${GO}.getAttribute("href")`)).toBe(`/boxarm/boxes/${steps[2]!.id}`);
-    expect(await page.run(`document.querySelector("main").innerText`)).toMatch(/3\s*\/\s*4/);
+  it("다 그리고 나면 보이는 로봇의 가이드를 미리 받는다", async () => {
+    const got = `performance.getEntriesByType("resource").filter(({ name }) => /boxes/.test(name)).length`;
+    await page.until(`${got} === 2`);
   });
 
   it("고른 밝기는 다시 열어도 남는다", async () => {
     const theme = `document.documentElement.dataset.theme`;
-    const first = await page.run<string>(theme);
+    expect(await page.run(theme)).toBe("light");
     await page.run(`document.querySelector("header button").click()`);
-    const other = first === "dark" ? "light" : "dark";
-    expect(await page.run(theme)).toBe(other);
-    await page.open(site.url, DRAWN);
-    expect(await page.run(theme)).toBe(other);
+    expect(await page.run(theme)).toBe("dark");
+    await page.open(await page.run("location.href"), DRAWN);
+    expect(await page.run(theme)).toBe("dark");
+  });
+
+  it("그래픽 카드를 놓치면 스스로 다시 연다", async () => {
+    await page.run(`window.old = document.querySelector("canvas")`);
+    await page.send("Browser.crashGpuProcess");
+    await page.until(`${DRAWN} && !old.isConnected`);
   });
 
   it("모르는 주소는 없다고 말하고 메인으로 데려간다", async () => {
-    await page.open(`${site.url}nowhere/at/all/here`, `document.querySelector("h1")`);
+    const there = `${await page.run("location.origin")}/nowhere/at/all/here`;
+    await page.open(there, `document.querySelector("h1")`);
     expect(await page.run(`document.querySelector("h1").textContent`)).toBe("아직 없는 화면입니다");
     await page.run(`document.querySelector("main a").click()`);
     await page.until(DRAWN);
+  });
+});
+
+describe("하던 가이드", () => {
+  it("연 적이 없으면 첫 단계로 간다", async () => {
+    expect(await page.run(`${GO}.getAttribute("href")`)).toBe("/boxarm/boxes/servo-into-base");
+  });
+
+  it("있으면 보던 단계로 이어 간다", async () => {
+    const { steps, now } = index.robots[0]!.guides[0]!;
+    const here = { step: steps[2]!.id, at: "2026-12-31T19:00:00+09:00" };
+    const kept = { seen: now.print, here, done: [], notes: [], asks: [], waiting: [] };
+    const state = { state: { "boxarm/boxes": kept }, version: 0 };
+    page = await visit("", { stored: { "site.progress": state } });
+    expect(await page.run(`${GO}.getAttribute("href")`)).toBe(`/boxarm/boxes/${steps[2]!.id}`);
+    expect(await page.run(`document.querySelector("main").innerText`)).toMatch(/3\s*\/\s*4/);
   });
 });

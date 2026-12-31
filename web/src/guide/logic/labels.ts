@@ -180,14 +180,16 @@ function settle(
   const spots = placed.map(([x, y]): [number, number] => [x, y]);
   const push = (i: number, j: number) => {
     const [p, q] = [spots[i]!, spots[j]!];
+    const [a, b] = [sizes[i]!, sizes[j]!];
     const [dx, dy] = [p[0] - q[0], p[1] - q[1]];
     if (labels[i]!.kind === "number" && labels[j]!.kind === "number") {
+      // 동그라미끼리. 작은 창에서는 글자가 배율만큼 줄지 않아 진짜 크기도 본다
+      const enough = Math.max(NUMBERS * scale, (a.width + b.width) / 2 + 2);
       const far = Math.hypot(dx, dy) || 0.01;
-      const k = Math.max(0, NUMBERS * scale - far) / 2 / far;
+      const k = Math.max(0, enough - far) / 2 / far;
       [p[0], p[1], q[0], q[1]] = [p[0] + dx * k, p[1] + dy * k, q[0] - dx * k, q[1] - dy * k];
       return;
     }
-    const [a, b] = [sizes[i]!, sizes[j]!];
     const over = [
       (a.width + b.width) / 2 + GAP * scale - Math.abs(dx),
       (a.height + b.height) / 2 + GAP * scale - Math.abs(dy),

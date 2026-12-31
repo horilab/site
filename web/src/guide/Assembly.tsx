@@ -131,7 +131,7 @@ export function Assembly({ bundle: { guide, shapes }, print, first }: AssemblyPr
     <main
       data-scales
       onMouseDown={keepKeys}
-      className="relative isolate h-dvh overflow-hidden px-(--pad) text-[1.0625rem]/[1.55] [--card:clamp(4.375rem,6.4vw,6.5rem)] [--col:min(27vw,25.625rem)] [--low:calc(clamp(1.75rem,4vw,3.625rem)+env(safe-area-inset-bottom))] [--pad:clamp(1.375rem,3.6vw,3.75rem)] [--pic:min(5.5rem,10.6dvh)] tall:[--col:calc(100vw-2*var(--pad))] tall:[--low:calc(1.625rem+env(safe-area-inset-bottom))] tall:[--pic:min(4.125rem,8dvh)]"
+      className="relative isolate h-dvh overflow-hidden px-(--pad) text-[1.0625rem]/[1.55] [--col:min(27vw,25.625rem)] [--low:calc(clamp(1.75rem,4vw,3.625rem)+env(safe-area-inset-bottom))] [--pad:clamp(1.375rem,3.6vw,3.75rem)] [--pic:min(5.5rem,10.6dvh)] tall:[--col:calc(100vw-2*var(--pad))] tall:[--low:calc(1.625rem+env(safe-area-inset-bottom))] tall:[--pic:min(4.125rem,8dvh)]"
     >
       <title>{`${guide.title} · horilab`}</title>
       <Scene bench={bench} toc={section !== null} />
@@ -164,7 +164,9 @@ export function Assembly({ bundle: { guide, shapes }, print, first }: AssemblyPr
 
       {section === null ? (
         <>
-          <Words {...{ bench, walk, at, theme }} onChapter={() => setSection(chapter)} />
+          <Words {...{ bench, walk, at, theme }} onChapter={() => setSection(chapter)}>
+            {ask && !memo && <Answer key={ask.id} ask={ask} />}
+          </Words>
           <div className="absolute bottom-(--low) left-(--pad) flex min-h-14.5 items-center gap-3 tall:right-(--pad) tall:min-h-14">
             <button
               type="button"
@@ -196,7 +198,7 @@ export function Assembly({ bundle: { guide, shapes }, print, first }: AssemblyPr
               완료 {did} / {walk.stops.length}
             </span>
           </p>
-          {memo ? (
+          {memo && (
             <Memo
               {...{ walk }}
               notes={kept.notes}
@@ -204,8 +206,6 @@ export function Assembly({ bundle: { guide, shapes }, print, first }: AssemblyPr
               onWrite={(text) => write(key, step.id, text)}
               onClose={() => setMemo(false)}
             />
-          ) : (
-            ask && <Answer key={ask.id} ask={ask} />
           )}
         </>
       ) : (
@@ -236,7 +236,7 @@ function Tool({ on, onPress, dot = false, children }: ToolProps) {
       aria-pressed={on}
       data-dot={dot || undefined}
       onClick={onPress}
-      className="text-base font-[550] text-mute decoration-2 underline-offset-[0.4375rem] transition-colors duration-250 hover:text-ink aria-pressed:text-ink aria-pressed:underline data-dot:after:ml-1.5 data-dot:after:inline-block data-dot:after:size-1.75 data-dot:after:rounded-full data-dot:after:bg-accent data-dot:after:align-[0.12em] tall:text-[0.9375rem]"
+      className="relative text-base font-[550] text-mute decoration-2 underline-offset-[0.4375rem] transition-colors duration-250 after:absolute after:top-1/2 after:-right-3 after:size-1.75 after:-translate-y-1/2 after:rounded-full hover:text-ink aria-pressed:text-ink aria-pressed:underline data-dot:after:bg-accent tall:text-[0.9375rem]"
     >
       {children}
     </button>

@@ -26,6 +26,14 @@ export interface Window {
   before?: string;
 }
 
+/** 화면의 한 네모 [화면 칸] */
+export interface Clip {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 interface Reply {
   id?: number;
   method?: string;
@@ -174,9 +182,12 @@ export class Page {
     throw new Error(`기다려도 참이 되지 않는다: ${expression}\n${this.faults.join("\n")}`);
   }
 
-  /** 지금 화면 (PNG) */
-  async shot(): Promise<Buffer> {
-    const { data } = await this.send("Page.captureScreenshot", { format: "png" });
+  /** 지금 화면이나 그 한 네모 (PNG) */
+  async shot(clip?: Clip): Promise<Buffer> {
+    const { data } = await this.send("Page.captureScreenshot", {
+      format: "png",
+      ...(clip && { clip: { ...clip, scale: 1 } }),
+    });
     return Buffer.from(String(data), "base64");
   }
 

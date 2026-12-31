@@ -1,12 +1,14 @@
 // 메인의 로봇들을 받아 세우고, 고른 것으로 넘기고, 손을 따라 움직인다. 화면 라이브러리는 모른다.
 //
-// 보이는 로봇부터 받아 바로 세우고 나머지는 그 뒤에 하나씩 받는다. 값이 갈 곳에 다 오면 아무것도 그리지 않는다.
+// 보이는 로봇부터 받아 바로 세우고 나머지는 그 뒤에 하나씩 받는다. 값이 갈 곳에 다 오면 아무것도 그리지 않고, 그때 보이는 로봇의
+// 가이드를 미리 받아 둔다.
 
 import type { Robot } from "../contract/index";
-import { loadModel } from "../data/bundle";
+import { loadGuide, loadModel } from "../data/bundle";
 import { areaOf } from "../draw/area";
 import { Frame } from "../draw/frame";
 import { Studio } from "../draw/studio";
+import { guideOf } from "./logic/items";
 import { approach, type Motion } from "./logic/motion";
 
 /** 끌어서 돌리는 빠르기 [rad / 화면 칸] */
@@ -37,6 +39,8 @@ export class Showroom {
   /** 움직임 줄이기를 켠 기기에서는 갈 곳에 바로 선다 */
   readonly #calm = matchMedia("(prefers-reduced-motion: reduce)");
   #studio: Studio | null = null;
+  /** 로봇을 모두 세웠다 */
+  #full = false;
   #shown: string | null;
   #way = 0;
   #now: Motion;
@@ -55,6 +59,7 @@ export class Showroom {
     this.frame = new Frame(home);
     this.frame.onFrame = (now) => this.#step(now);
     this.frame.onRatio = () => this.#place();
+    this.frame.onFinished = () => this.#foresee(robots);
     this.#watch.observe(home);
     this.#watch.observe(spot);
     this.#listen();
@@ -101,8 +106,18 @@ export class Showroom {
       await this.#studio.add(robot.id, model, shapes);
       if (this.#left.signal.aborted) return;
       if (this.#shown === robot.id || this.#shown === null) this.#enter(0);
+      this.#full = robot === (rest.at(-1) ?? first);
       this.frame.show(this.#studio);
     }
+  }
+
+  /** 다 세우고 다 그렸으면, 보이는 로봇의 가이드를 받아 둔다: 누르면 바로 열린다 */
+  #foresee(robots: Robot[]): void {
+    const robot = robots.find(({ id }) => id === this.#shown);
+    const guide = robot && guideOf(robot);
+    if (!this.#full || !guide) return;
+    // 받지 못했으면 가이드를 열 때 다시 받는다
+    loadGuide(robot.id, guide.id, guide.now.print).catch(() => undefined);
   }
 
   /** 지금 그림을 밀어내고 고른 것을 들인다 */

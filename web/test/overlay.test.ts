@@ -254,6 +254,24 @@ describe("이름표", () => {
     all.forEach((a, i) => all.slice(0, i).forEach((b) => expect(apart(a, b)).toBeGreaterThan(30)));
   });
 
+  it("글자가 창보다 덜 줄어 번호가 커 보여도 겹치지 않는다", () => {
+    const one = four([
+      [0, 0],
+      [0.5, 0],
+      [1, 0],
+    ]);
+    const labels = labelsOf(one);
+    const big = labels.map(() => ({ width: 44, height: 44 }));
+    const [a, b, c] = spotsOf(one, labels, big, rest(one), above, null).map(({ at }) => at);
+    for (const [x, y] of [
+      [a, b],
+      [b, c],
+      [a, c],
+    ] as const) {
+      expect(apart(x!, y!)).toBeGreaterThan(44);
+    }
+  });
+
   it("정지 그림에서는 첫 나사만 파랗고, 움직임에서는 조인 데까지 파랗다", () => {
     const one = four([
       [-10, 0],

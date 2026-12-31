@@ -40,7 +40,7 @@ export function Motion({ bench }: { bench: Bench }) {
   );
 }
 
-/** 움직임의 어디쯤인지 보이고, 끌면 거기서 멈춘다 */
+/** 움직임의 어디쯤인지 보이고, 쥐면 멈추고, 끌면 거기를 보인다 */
 function Track({ bench }: { bench: Bench }) {
   const share = useStore(bench.state, (seen) => seen.share);
   return (
@@ -51,6 +51,7 @@ function Track({ bench }: { bench: Bench }) {
       max={1}
       step={0.001}
       value={share}
+      onPointerDown={() => bench.seek(share)}
       onChange={({ target }) => bench.seek(Number(target.value))}
       // 놓으면 글쇠가 다시 단계를 넘긴다
       onPointerUp={({ currentTarget }) => currentTarget.blur()}

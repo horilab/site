@@ -103,6 +103,8 @@ export class Bench {
   #section: number | null = null;
 
   #room: Room | null = null;
+  /** 마지막으로 맞춘 크기. 같으면 다시 맞추지 않는다 */
+  #size = "";
   #table: Timetable | null = null;
   #ways: Way[] = [];
   #labels: Label[] = [];
@@ -239,8 +241,16 @@ export class Bench {
     this.#clear([]);
   }
 
-  /** 글 옆의 작은 그림. 큰 그림이 먼저 나온 뒤에 틈틈이 그린다 */
+  /** 글 옆의 작은 그림. 그리는 동안 그래픽 카드를 놓쳤을 수 있어, 못 그리면 한 번 더 바란다 */
   take(step: Step, small: Small, theme: Theme, signal: AbortSignal): Promise<ImageData> {
+    return this.#wish(step, small, theme, signal).catch((error: unknown) => {
+      if (signal.aborted) throw error;
+      return this.#wish(step, small, theme, signal);
+    });
+  }
+
+  /** 큰 그림이 먼저 나온 뒤에 틈틈이 그려 준다 */
+  #wish(step: Step, small: Small, theme: Theme, signal: AbortSignal): Promise<ImageData> {
     const key = keyOf(step, small, theme);
     const known = this.#pictures.get(key);
     if (known) return this.#remember(key, known);
@@ -288,6 +298,7 @@ export class Bench {
 
   #close(): void {
     this.#halt();
+    this.#ahead.abort();
     this.#opened?.marks.dispose();
     this.#opened?.stage.dispose();
     this.#opened = null;
@@ -339,7 +350,6 @@ export class Bench {
     stage.resize(room, frame.ratio);
     this.#touch();
   }
-  #size = "";
 
   /** 바뀐 것이 있다: 단추에 알리고 다음 장에 다시 놓는다 */
   #touch(): void {
@@ -497,7 +507,9 @@ export class Bench {
     if (this.#section !== null || !next) return;
     const smalls: Small[] = [...next.uses.keys(), ...(next.compare ? SIDES : [])];
     this.#ahead = new AbortController();
-    for (const small of smalls) void this.take(next, small, this.#theme, this.#ahead.signal);
+    // 그리지 못한 것은 여기서 알리지 않는다: 그 단계를 열면 다시 그리고, 그때도 안 되면 알린다
+    for (const small of smalls)
+      this.take(next, small, this.#theme, this.#ahead.signal).catch(() => undefined);
   }
 }
 

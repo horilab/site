@@ -1,4 +1,4 @@
-// 폰으로 보낸 물음의 답. 그 단계의 마지막 답이 그림 위에 뜨고, 표시를 누르면 접힌다
+// 폰으로 보낸 물음의 답. 그 단계의 마지막 답이 그림을 가리지 않게 글 아래에 뜨고, 표시를 누르면 접힌다
 
 import { useState } from "react";
 
@@ -18,23 +18,23 @@ export function Answer({ ask: { question, answer, verdict } }: { ask: Ask }) {
   return (
     <aside
       aria-label="답"
-      className="pointer-events-none absolute top-(--card) right-(--pad) flex w-[min(24rem,100vw-2*var(--pad))] animate-come items-start justify-end gap-3"
+      className="fixed bottom-[calc(var(--low)+5rem)] left-(--pad) flex max-w-(--col) animate-come items-start gap-3 tall:static tall:mt-6"
     >
-      {!folded && (
-        <div className="pointer-events-auto max-h-[48dvh] overflow-y-auto rounded-3xl bg-raised px-5.5 py-4.5 shadow-[0_1.5rem_3.75rem_rgb(0_0_0/0.16)] tall:max-h-[36dvh]">
-          <p className="text-[0.9375rem]/[1.45] text-mute">{question}</p>
-          <p className="mt-1.5 text-[1.0625rem]/[1.5] font-[550] text-pretty">{answer}</p>
-        </div>
-      )}
       <button
         type="button"
         aria-label={says}
         aria-expanded={!folded}
         onClick={() => setFolded(!folded)}
-        className={`pointer-events-auto grid size-9 shrink-0 place-items-center rounded-full ${look}`}
+        className={`mt-3 grid size-9 shrink-0 place-items-center rounded-full ${look}`}
       >
         <Icon of={of} />
       </button>
+      {!folded && (
+        <div className="max-h-[40dvh] overflow-y-auto rounded-3xl bg-raised px-5.5 py-4.5 shadow-[0_1rem_2.5rem_rgb(0_0_0/0.12)] tall:max-h-none tall:shadow-none">
+          <p className="text-[0.9375rem]/[1.45] text-mute">{question}</p>
+          <p className="mt-1.5 text-[1.0625rem]/[1.5] font-[550] text-pretty">{answer}</p>
+        </div>
+      )}
     </aside>
   );
 }

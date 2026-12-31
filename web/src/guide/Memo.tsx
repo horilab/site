@@ -33,7 +33,7 @@ export function Memo({ walk, notes, step, onWrite, onClose }: MemoProps) {
   return (
     <aside
       aria-label="메모"
-      className="absolute top-(--card) right-(--pad) z-1 w-[min(26.25rem,100vw-2*var(--pad))] animate-come rounded-3xl bg-raised px-6 pt-5.5 pb-4.5 shadow-[0_1.5rem_3.75rem_rgb(0_0_0/0.16)]"
+      className="absolute top-[clamp(4.375rem,6.4vw,6.5rem)] right-(--pad) z-1 w-[min(26.25rem,100vw-2*var(--pad))] animate-come rounded-3xl bg-raised px-6 pt-5.5 pb-4.5 shadow-[0_1.5rem_3.75rem_rgb(0_0_0/0.16)]"
     >
       <textarea
         key={step}

@@ -25,7 +25,9 @@ export function Shot({ bench, step, small, theme, className }: ShotProps) {
         Object.assign(canvas.current, { width, height });
         canvas.current.getContext("2d")!.putImageData(picture, 0, 0);
       },
-      (error: unknown) => console.error(error),
+      (error: unknown) => {
+        if (!left.signal.aborted) console.error(error);
+      },
     );
     return () => left.abort();
   }, [bench, step, small, theme]);

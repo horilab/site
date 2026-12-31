@@ -3,6 +3,6 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    projects: ["tools", "web"],
+    projects: ["tools", "web", "web/e2e"],
   },
 });

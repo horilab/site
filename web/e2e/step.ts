@@ -19,7 +19,7 @@ interface Ask {
   theme?: Theme;
   /** 움직임의 어디쯤 (0 ~ 1). 없으면 정지 그림 */
   time?: number;
-  /** 빼고 그릴 부품 (그림이 이것을 알아채는지 볼 때) */
+  /** 빼고 그릴 부품 (그림이 이것을 알아채는지 볼 때). "*"면 서 있는 것을 모두 뺀다 (이번 것이 얼마나 가려지는지 볼 때) */
   without?: string;
   real?: boolean;
 }
@@ -43,7 +43,8 @@ stage.setWhole(true);
 async function show({ at, room, theme = "light", time, without, real = false }: Ask) {
   const { step } = stops[at]!;
   const scenery = sceneryOf(step, stops[at - 1]?.step ?? null, real);
-  if (without) scenery.placed = new Map([...scenery.placed].filter(([id]) => id !== without));
+  if (without)
+    scenery.placed = new Map([...scenery.placed].filter(([id]) => ![id, "*"].includes(without)));
   const table = timetable(step);
   const t = table.apart + (time ?? 0) * (table.end - table.apart);
   stage.setTheme(theme);

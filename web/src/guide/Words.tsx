@@ -20,9 +20,11 @@ interface WordsProps {
   theme: Theme;
   /** 장 이름을 눌렀다: 차례를 연다 */
   onChapter: () => void;
+  /** 글 아래에 붙는 것 */
+  children: ReactNode;
 }
 
-export function Words({ bench, walk, at, theme, onChapter }: WordsProps) {
+export function Words({ bench, walk, at, theme, onChapter, children }: WordsProps) {
   const reading = useReading(({ on }) => on);
   const { step, chapter, nth } = walk.stops[at]!;
   const { title, first, last } = walk.sections[chapter]!;
@@ -80,6 +82,7 @@ export function Words({ bench, walk, at, theme, onChapter }: WordsProps) {
           </div>
         )}
       </div>
+      {children}
     </section>
   );
 }
@@ -109,7 +112,7 @@ function Side({ right, children }: { right: boolean; children: ReactNode }) {
     <figure
       aria-label={right ? "맞는 모습" : "틀린 모습"}
       data-right={right || undefined}
-      className="relative size-[calc(1.45*var(--pic))] rounded-full text-bad after:absolute after:inset-0 after:rounded-full after:border-3 after:border-current data-right:text-accent tall:size-(--pic)"
+      className="relative isolate size-[calc(1.45*var(--pic))] rounded-full text-bad after:absolute after:inset-0 after:rounded-full after:border-3 after:border-current data-right:text-accent tall:size-(--pic)"
     >
       {children}
       <b className="absolute right-0.5 bottom-0.5 z-1 grid size-9 place-items-center rounded-full bg-current tall:size-5.5">
