@@ -102,8 +102,8 @@ export interface Settings {
   say?: (line: string) => void;
 }
 
-/** 만드는 데 이보다 오래 걸리면 멈춘 것이다 [ms] */
-const LONGEST = 40 * 60_000;
+/** 만드는 데 이보다 오래 걸리면 멈춘 것이다 [ms]. 모양까지 다시 만들면 4분쯤이고, 다른 일이 PC를 다 쓰면 열 배까지 늦다 */
+const LONGEST = 100 * 60_000;
 /** 한 번 도는 데 이보다 오래 걸리면 어딘가에 걸린 것이다 [ms]. 걸리지 않으면 10분쯤이고, PC가 바빠 열 배가 늦어도 이 안이다 */
 const STUCK = 3 * 3_600_000;
 /** 만드는 동안 설계가 또 바뀌었다 */
@@ -254,7 +254,7 @@ export class Follow {
       clearTimeout(limit);
     });
     if (stopped === "moved" || code === MOVED) return false;
-    if (stopped === "late") throw new Error("40분이 지나도 끝나지 않았다");
+    if (stopped === "late") throw new Error("100분이 지나도 끝나지 않았다");
     if (code === 0) return true;
     this.#say(wrong.trim());
     throw new Error(tail(wrong) || `만드는 프로그램이 ${code}로 끝났다`);
