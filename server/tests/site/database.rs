@@ -1,4 +1,4 @@
-//! 시험에 쓰는 PostgreSQL. 화면 쪽 도구(tools/src/postgres.ts)와 같은 컨테이너를 쓰고, 30분 뒤 스스로 끝난다.
+//! 시험에 쓰는 PostgreSQL. 화면 쪽 도구(tools/src/postgres.ts)와 같은 컨테이너를 쓰고, 30분 동안 아무도 쓰지 않으면 스스로 끝난다.
 
 use std::process::{self, Command};
 use std::sync::OnceLock;
@@ -10,7 +10,7 @@ use sqlx::{AssertSqlSafe, Connection, PgConnection};
 
 const NAME: &str = "site-test-db";
 /// tools/src/postgres.ts의 RUN과 같다
-const RUN: [&str; 14] = [
+const RUN: [&str; 11] = [
     "run",
     "--detach",
     "--rm",
@@ -19,12 +19,11 @@ const RUN: [&str; 14] = [
     "--tmpfs=/var/lib/postgresql",
     "--env=POSTGRES_HOST_AUTH_METHOD=trust",
     "postgres:18.7-alpine",
-    "timeout",
-    "1800",
-    "docker-entrypoint.sh",
-    "postgres",
-    "-cfsync=off",
-    "-cmax_connections=400",
+    "sh",
+    "-c",
+    "touch /tmp/used
+docker-entrypoint.sh postgres -cfsync=off -cmax_connections=400 &
+while [ $(($(date +%s) - $(stat -c %Y /tmp/used))) -lt 1800 ]; do sleep 5; done",
 ];
 
 /// 빈 데이터베이스를 새로 만들고 주소를 준다
@@ -73,10 +72,9 @@ fn up() -> String {
         let ready = docker(&[
             "exec",
             NAME,
-            "psql",
-            "-h127.0.0.1",
-            "-Upostgres",
-            "-cSELECT 1",
+            "sh",
+            "-c",
+            "touch /tmp/used && psql -h127.0.0.1 -Upostgres -c 'SELECT 1'",
         ]);
         if ready.is_ok()
             && let Ok(port) = docker(&["port", NAME, "5432/tcp"])

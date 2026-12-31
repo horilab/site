@@ -1,10 +1,17 @@
 // 시험에 쓰는 PostgreSQL. Docker에 하나를 띄워 두고, 쓰는 곳마다 빈 데이터베이스를 새로 만든다. 서버의 시험(Rust,
-// server/tests/site/database.rs)도 같은 컨테이너를 쓴다. 30분 뒤 스스로 끝나므로 남지 않는다.
+// server/tests/site/database.rs)도 같은 컨테이너를 쓴다. 30분 동안 아무도 쓰지 않으면 스스로 끝나므로 남지 않는다.
 
 import { execFileSync } from "node:child_process";
 
 const NAME = "site-test-db";
 const IMAGE = "postgres:18.7-alpine";
+/** 쓸 때마다 이 파일의 시각을 고친다. 처음 띄운 때부터 세면 이어 쓰는 시험의 도중에 끝난다 */
+const USED = "/tmp/used";
+const SERVE = [
+  `touch ${USED}`,
+  "docker-entrypoint.sh postgres -cfsync=off -cmax_connections=400 &",
+  `while [ $(($(date +%s) - $(stat -c %Y ${USED}))) -lt 1800 ]; do sleep 5; done`,
+].join("\n");
 /** 띄우는 법. 자료는 메모리에만 두고, 디스크에 다 적기를 기다리지 않는다 */
 const RUN = [
   "run",
@@ -15,12 +22,9 @@ const RUN = [
   "--tmpfs=/var/lib/postgresql",
   "--env=POSTGRES_HOST_AUTH_METHOD=trust",
   IMAGE,
-  "timeout",
-  "1800",
-  "docker-entrypoint.sh",
-  "postgres",
-  "-cfsync=off",
-  "-cmax_connections=400",
+  "sh",
+  "-c",
+  SERVE,
 ];
 
 const docker = (args: string[], input?: string) =>
@@ -55,7 +59,8 @@ async function up(): Promise<string> {
   for (let tries = 0; ; tries++) {
     try {
       // 처음 뜰 때 잠깐 섰다 다시 뜨므로, 밖에서 붙는 문으로 묻는다
-      docker(["exec", NAME, "psql", "-h127.0.0.1", "-Upostgres", "-c", "SELECT 1"]);
+      const ready = `touch ${USED} && psql -h127.0.0.1 -Upostgres -c 'SELECT 1'`;
+      docker(["exec", NAME, "sh", "-c", ready]);
       const [, port] = /:(\d+)/.exec(docker(["port", NAME, "5432/tcp"])) ?? [];
       if (port) return port;
     } catch (error) {
