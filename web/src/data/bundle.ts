@@ -17,8 +17,8 @@ export interface ModelBundle {
 
 export interface GuideBundle {
   guide: Guide;
-  /** `parts.glb` */
-  shapes: ArrayBuffer;
+  /** `parts.glb`. 글이 먼저 보이게 다 받기를 기다리지 않고 건넨다 */
+  shapes: Promise<ArrayBuffer>;
 }
 
 /** 지금 판을 가리키는 표 */
@@ -34,14 +34,21 @@ export async function loadModel(robot: string, print: string): Promise<ModelBund
   return { model, shapes };
 }
 
+/** 마지막에 받은 가이드. 메인이 한가할 때 받아 둔 것을 가이드가 그대로 쓴다 */
+let last: { folder: string; bundle: Promise<GuideBundle> } | null = null;
+
 /** 조립 가이드 하나. print는 판의 지문이다 */
-export async function loadGuide(robot: string, id: string, print: string): Promise<GuideBundle> {
+export function loadGuide(robot: string, id: string, print: string): Promise<GuideBundle> {
   const folder = `${robot}/${id}/${print}`;
-  const [guide, shapes] = await Promise.all([
-    read<Guide>(`${folder}/guide.json`, GUIDE_FORMAT),
-    bytes(`${folder}/parts.glb`),
-  ]);
-  return { guide, shapes };
+  if (last?.folder === folder) return last.bundle;
+  const shapes = bytes(`${folder}/parts.glb`);
+  const guide = read<Guide>(`${folder}/guide.json`, GUIDE_FORMAT);
+  const made = (last = { folder, bundle: guide.then((guide) => ({ guide, shapes })) });
+  // 받지 못한 것은 잊는다: 다시 열면 다시 받는다
+  Promise.all([guide, shapes]).catch(() => {
+    if (last === made) last = null;
+  });
+  return made.bundle;
 }
 
 async function read<T extends { format: number }>(path: string, format: number): Promise<T> {

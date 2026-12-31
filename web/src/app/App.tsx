@@ -3,10 +3,10 @@
 import { Route, Switch } from "wouter";
 
 import type { Index } from "../contract/index";
+import { Guide } from "../guide/Guide";
 import { Home } from "../home/Home";
-import { HOME } from "../ui/address";
-import { Go } from "../ui/Go";
-import { Notice } from "../ui/Notice";
+import { GUIDE, HOME } from "../ui/address";
+import { Missing } from "../ui/Missing";
 
 export function App({ index }: { index: Index }) {
   return (
@@ -14,10 +14,11 @@ export function App({ index }: { index: Index }) {
       <Route path={HOME}>
         <Home index={index} />
       </Route>
+      <Route path={GUIDE}>
+        <Guide index={index} />
+      </Route>
       <Route>
-        <Notice title="아직 없는 화면입니다">
-          <Go to={HOME}>메인으로</Go>
-        </Notice>
+        <Missing />
       </Route>
     </Switch>
   );

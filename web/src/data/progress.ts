@@ -30,7 +30,8 @@ addEventListener("storage", ({ key }) => {
 
 export const guideKey = (robot: string, guide: string) => `${robot}/${guide}`;
 
-const NOTHING: Kept = { seen: "", done: [], notes: [], asks: [], waiting: [] };
+/** 연 적이 없는 가이드 */
+export const NOTHING: Kept = { seen: "", done: [], notes: [], asks: [], waiting: [] };
 
 function keep(guide: string, change: (kept: Kept) => Partial<Kept>): void {
   useProgress.setState((all) => {

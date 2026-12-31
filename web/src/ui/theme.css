@@ -19,12 +19,20 @@
 
 @theme {
   --color-*: initial;
+  --color-white: #ffffff;
   --color-ground: light-dark(#e2e4e4, #131415);
   --color-ink: light-dark(#101112, #f5f5f3);
   --color-mute: light-dark(#10111299, #f5f5f39e);
   --color-faint: light-dark(#10111238, #f5f5f342);
   --color-rule: light-dark(#10111224, #f5f5f329);
   --color-on-ink: light-dark(#ffffff, #0f1011);
+  --color-card: light-dark(#ffffff, #26282b);
+  /* 바탕 위에 한 겹 올린 것 */
+  --color-raised: light-dark(#eceeee, #212325);
+  /* 이번 것, 고른 것 */
+  --color-accent: light-dark(#0b5cff, #4d8aff);
+  /* 틀린 것, 조심할 것 */
+  --color-bad: light-dark(#e0342a, #ff5a4f);
 
   --font-sans: "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif;
   --font-title: "SUITE Variable", var(--font-sans);
@@ -46,6 +54,39 @@
   }
 }
 
+/* 끌어 보는 막대. 지난 만큼(--past)이 진하다 */
+@utility track {
+  height: 1.75rem;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+  &::-webkit-slider-runnable-track {
+    height: 0.1875rem;
+    border-radius: 1rem;
+    background: linear-gradient(90deg, currentColor var(--past), var(--color-faint) var(--past));
+  }
+  &::-moz-range-track {
+    height: 0.1875rem;
+    border-radius: 1rem;
+    background: linear-gradient(90deg, currentColor var(--past), var(--color-faint) var(--past));
+  }
+  &::-webkit-slider-thumb {
+    margin-top: -0.3125rem;
+    width: 0.8125rem;
+    height: 0.8125rem;
+    border-radius: 1rem;
+    appearance: none;
+    background: currentColor;
+  }
+  &::-moz-range-thumb {
+    width: 0.8125rem;
+    height: 0.8125rem;
+    border: 0;
+    border-radius: 1rem;
+    background: currentColor;
+  }
+}
+
 @layer base {
   /* 기기의 설정을 따르고, 고르면 <html data-theme>가 정한다 */
   :root {
@@ -56,6 +97,10 @@
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
+  }
+  /* 조립 가이드는 조금 떨어져서 본다: 큰 창에서는 글과 단추도 같이 커진다 (1440 × 860을 1로) */
+  :root:has([data-scales]) {
+    font-size: clamp(16px, min(1.1111vw, 1.8605dvh), 35.2px);
   }
   body {
     background: var(--color-ground);

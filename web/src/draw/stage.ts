@@ -270,8 +270,8 @@ export class Stage implements Drawing {
   }
 
   /** 글 옆의 작은 그림. 그리개를 같이 쓰므로 큰 그림을 그리지 않는 틈에 부른다 */
-  snap(what: Snap): Promise<ImageData> {
-    return this.#snaps.take(what, this.#theme);
+  snap(what: Snap, theme: Theme): Promise<ImageData> {
+    return this.#snaps.take(what, theme);
   }
 
   /** 화면의 한 자리에서 맨 앞에 있는 부품과 그 자리 */

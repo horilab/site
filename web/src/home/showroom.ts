@@ -4,7 +4,7 @@
 
 import type { Robot } from "../contract/index";
 import { loadModel } from "../data/bundle";
-import type { Area } from "../draw/moment";
+import { areaOf } from "../draw/area";
 import { Frame } from "../draw/frame";
 import { Studio } from "../draw/studio";
 import { approach, type Motion } from "./logic/motion";
@@ -147,18 +147,8 @@ export class Showroom {
   }
 
   #place(): void {
-    if (!this.#studio) return;
-    const { width, height, x, y } = this.#home.getBoundingClientRect();
-    const spot = this.#spot.getBoundingClientRect();
-    if (!spot.width || !spot.height) return;
-    const area: Area = {
-      width,
-      height,
-      left: spot.left - x,
-      right: spot.right - x,
-      top: spot.top - y,
-      bottom: spot.bottom - y,
-    };
+    const area = areaOf(this.#home, this.#spot);
+    if (!this.#studio || !area) return;
     this.#studio.resize(area, this.frame.ratio);
     this.frame.changed();
   }

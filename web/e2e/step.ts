@@ -34,7 +34,10 @@ const [robot, id, print] = new URLSearchParams(location.search).get("bundle")!.s
 const { guide, shapes } = await loadGuide(robot!, id!, print!);
 const { stops } = walkOf(guide);
 const frame = new Frame(document.getElementById("root")!);
-const [stage] = await Promise.all([Stage.open(frame.renderer, shapes, guide.parts), frame.ready]);
+const [stage] = await Promise.all([
+  Stage.open(frame.renderer, await shapes, guide.parts),
+  frame.ready,
+]);
 stage.setWhole(true);
 
 async function show({ at, room, theme = "light", time, without, real = false }: Ask) {

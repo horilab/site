@@ -1,6 +1,6 @@
 // 메인: 왼쪽에 이름이 메뉴로 서고, 오른쪽에 고른 로봇이 선다. 아래에는 지금 할 일과 어디까지 했나
 
-import { useEffect, useEffectEvent, useMemo } from "react";
+import { useMemo } from "react";
 
 import type { Index } from "../contract/index";
 import { guideKey, useProgress, whereIn } from "../data/progress";
@@ -8,14 +8,11 @@ import { chooseTheme, useTheme } from "../data/theme";
 import { guideAt, MAP } from "../ui/address";
 import { Go } from "../ui/Go";
 import { Header } from "../ui/Header";
+import { useSteps } from "../ui/steps";
 import { useChosen } from "./chosen";
 import { type Item, itemsOf, latestOf } from "./logic/items";
 import { type Act, day, designOf, wordsOf } from "./logic/words";
 import { Showcase } from "./Showcase";
-
-/** 휠은 이 시간에 한 번만 넘기고 [ms], 이보다 작게 굴린 것은 모른 척한다 */
-const WHEEL_REST = 650;
-const WHEEL_LEAST = 8;
 
 export function Home({ index }: { index: Index }) {
   const items = useMemo(() => itemsOf(index), [index]);
@@ -121,33 +118,4 @@ function Doing({ act }: { act: Act | string }) {
       )}
     </div>
   );
-}
-
-/** 위아래 글쇠와 휠로 하나씩 넘긴다 */
-function useSteps(step: (by: number) => void): void {
-  const move = useEffectEvent(step);
-  useEffect(() => {
-    const left = new AbortController();
-    const { signal } = left;
-    let rested = 0;
-    addEventListener(
-      "keydown",
-      ({ key, ctrlKey, altKey, metaKey }) => {
-        if (ctrlKey || altKey || metaKey) return;
-        if (key === "ArrowDown") move(1);
-        if (key === "ArrowUp") move(-1);
-      },
-      { signal },
-    );
-    addEventListener(
-      "wheel",
-      ({ deltaY, ctrlKey, timeStamp }) => {
-        if (ctrlKey || Math.abs(deltaY) < WHEEL_LEAST || timeStamp < rested) return;
-        rested = timeStamp + WHEEL_REST;
-        move(Math.sign(deltaY));
-      },
-      { signal, passive: true },
-    );
-    return () => left.abort();
-  }, []);
 }
