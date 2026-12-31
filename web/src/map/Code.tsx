@@ -22,8 +22,7 @@ import { PACKAGE } from "./logic/sizes";
 import { pathOf, type Spot } from "./logic/spot";
 import { Sheet, type SheetHandle } from "./Sheet";
 
-/** 꾸러미의 이름이 읽히는 가장 작은 배율과 처음에 가장 크게 보는 배율 */
-const LEGIBLE = 0.42;
+/** 처음에 가장 크게 보는 배율 */
 const CLOSE = 1.3;
 /** 속의 글자가 제 크기보다 이만큼 클 때까지 다가간다 */
 const CLOSEST = 1.25;
@@ -108,7 +107,7 @@ export function Code({ board, code, repos, inside, chosen }: CodeProps) {
   useEffect(() => {
     const sheet = board.current;
     if (!sheet) return;
-    if (!home) sheet.look([0, 0, ...size], { least: LEGIBLE, most: CLOSE });
+    if (!home) sheet.look([0, 0, ...size], { least: PACKAGE.legible, most: CLOSE });
     // 이름과 설명은 왼쪽 칸에 있다: 속 그림에 꽉 맞춘다
     else if (!type) sheet.look(home.view);
     else
@@ -268,28 +267,9 @@ function Parcel({ one, seen, zoom, inside, most, chosen, type, kin, off }: Parce
         draggable={false}
         data-chosen={chosen || undefined}
         style={{ borderRadius: "min(9px, 14px / var(--zoom))" }}
+        aria-label={title}
         className="absolute inset-0 bg-card transition-shadow duration-250 hover:shadow-[0_0_0_calc(2px/var(--zoom))_var(--color-accent)] data-chosen:shadow-[0_0_0_calc(2px/var(--zoom))_var(--color-accent)]"
-      >
-        <span
-          style={{
-            // 화면의 픽셀로 놓고 배율만큼 줄인다: 글자의 크기가 1 ~ 2 px이면 브라우저가 줄의 높이를 반올림해 글이 잘린다
-            width: `calc(${box[2] - PACKAGE.side * 2}px * var(--zoom))`,
-            translate: `${PACKAGE.side}px 8px`,
-            scale: "calc(1 / var(--zoom))",
-          }}
-          className="absolute top-0 left-0 block origin-top-left"
-        >
-          <b
-            style={{ fontSize: `min(28px, max(11.5px, ${PACKAGE.name}px * var(--zoom)))` }}
-            className="block leading-[1.12] font-[650] tracking-[-0.03em]"
-          >
-            {title}
-          </b>
-          {near && zoom > NOTED && (
-            <span className="mt-1 line-clamp-2 text-[0.8125rem]/[1.35] text-mute">{note}</span>
-          )}
-        </span>
-      </Link>
+      />
       {inside && most && (
         <Inside
           {...{ inside, level, files, most, type, kin, scale }}
@@ -298,6 +278,30 @@ function Parcel({ one, seen, zoom, inside, most, chosen, type, kin, off }: Parce
           at={[view[0] - x, view[1] - y, view[2] / scale, view[3] / scale].join()}
         />
       )}
+      <span
+        style={{
+          // 화면의 픽셀로 놓고 배율만큼 줄인다: 글자의 크기가 1 ~ 2 px이면 브라우저가 줄의 높이를 반올림해 글이 잘린다
+          width: `calc(${box[2] - PACKAGE.side * 2}px * var(--zoom))`,
+          translate: `${PACKAGE.side}px ${PACKAGE.above}px`,
+          scale: "calc(1 / var(--zoom))",
+        }}
+        className="pointer-events-none absolute top-0 left-0 block origin-top-left"
+      >
+        <b
+          data-far={level === "far" || undefined}
+          style={{
+            fontSize: `min(28px, max(${PACKAGE.least}px, ${PACKAGE.name}px * var(--zoom)))`,
+            lineHeight: PACKAGE.line,
+          }}
+          // 멀리서는 이름이 상자에 견주어 커서 속의 점들 위에 선다
+          className="block font-[650] tracking-[-0.03em] data-far:-mx-1 data-far:bg-card data-far:px-1"
+        >
+          {title}
+        </b>
+        {near && zoom > NOTED && (
+          <span className="mt-1 line-clamp-2 text-[0.8125rem]/[1.35] text-mute">{note}</span>
+        )}
+      </span>
     </div>
   );
 }

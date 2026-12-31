@@ -29,6 +29,12 @@ export const PACKAGE = {
   side: 11,
   top: 46,
   edge: 8,
+  /** 이름의 위와, 한 줄의 높이 (글자 크기의 몫) */
+  above: 8,
+  line: 1.12,
+  /** 이름은 화면에서 least 픽셀보다 작아지지 않는다. legible은 그래도 상자에 들어가는 가장 작은 배율이고, 처음에 이보다 멀리서 보지 않는다 */
+  least: 11.5,
+  legible: 0.42,
 } as const;
 
 /** 꾸러미의 속: 파일 */

@@ -9,9 +9,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { CodeInside, CodeType } from "../../web/src/contract/code";
 import type { Box4, Map as Whole, Point } from "../../web/src/contract/map";
+import { PACKAGE } from "../../web/src/map/logic/sizes";
 import { type Given, look, make } from "../src/map/draw";
 import { fold } from "../src/map/flow";
 import { lines, wide } from "../src/map/measure";
+import { overview } from "../src/map/overview";
+import type { CodePackage } from "../src/map/relate";
 import { smallRepos } from "../src/small-repos";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -331,6 +334,28 @@ describe("적은 것과 코드가 어긋나면 그것만 빼고 그리면서 알
       /PC의 자리가 모자란다: map\/places\.toml에서 높이를 \d+만큼 키운다/,
     );
   });
+});
+
+it("꾸러미의 이름은 가장 멀리서 볼 때도 상자에 들어간다: 화면에서 더 작아지지 않아 상자보다 커진다", async () => {
+  const names = { kinematics: 1, perception: 1, "horilab-record": 2, bus: 1 };
+  const packages = Object.keys(names).map((id) => ({
+    id,
+    title: id,
+    repo: "boxarm",
+    folder: id,
+    uses: [],
+  }));
+  const { boxes } = await overview(
+    packages as unknown as CodePackage[],
+    new Map(packages.map(({ id }) => [id, [300, 200] as Point])),
+  );
+  const size = PACKAGE.least / PACKAGE.legible;
+  for (const [name, rows] of Object.entries(names)) {
+    const [, , width, height] = boxes.get(name)!.at;
+    const longest = Math.max(...name.split(/(?<=-)/).map((part) => wide(part, size, true)));
+    expect(longest, name).toBeLessThanOrEqual(width - PACKAGE.side * 2);
+    expect(PACKAGE.above + rows * PACKAGE.line * size, name).toBeLessThanOrEqual(height);
+  }
 });
 
 describe("되풀이 접기", () => {

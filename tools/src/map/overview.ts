@@ -17,6 +17,8 @@ const SCALE = 0.027;
 /** 꾸러미의 가장 좁은 너비 */
 const NARROW = 112;
 const { head: HEAD, pad: PAD, top: TOP, edge: EDGE } = PACKAGE;
+/** 가장 멀리서 볼 때 이름의 크기 [눈금] */
+const FAR = PACKAGE.least / PACKAGE.legible;
 /** 이어진 덩어리 사이, 레포 사이 */
 const BETWEEN = 26;
 const GAP = 44;
@@ -147,8 +149,12 @@ async function layGroup(
     children: packages.map(({ id, title }) => {
       const [w, h] = inner.get(id)!;
       const name = wide(title, PACKAGE.name, true) + PACKAGE.side * 2 + 4;
-      const width = Math.ceil(Math.max(NARROW, name, w * SCALE + EDGE * 2));
-      return { id, width, height: Math.ceil(TOP + h * SCALE + EDGE) };
+      // 이름의 줄은 하이픈 뒤에서만 바뀐다
+      const parts = title.split(/(?<=-)/).map((part) => wide(part, FAR, true));
+      const word = Math.max(...parts) + PACKAGE.side * 2;
+      const width = Math.ceil(Math.max(NARROW, name, word, w * SCALE + EDGE * 2));
+      const written = PACKAGE.above + rows(parts, width - PACKAGE.side * 2) * PACKAGE.line * FAR;
+      return { id, width, height: Math.ceil(Math.max(TOP + h * SCALE, written) + EDGE) };
     }),
     edges: mine.map(([from, to], i) => ({ id: String(i), sources: [from], targets: [to] })),
   };
@@ -165,6 +171,20 @@ async function layGroup(
       return { from: mine[i]![0], to: mine[i]![1], path };
     }),
   };
+}
+
+/** 토막들을 이 너비에 차례로 놓으면 몇 줄이 되나 */
+function rows(parts: number[], width: number): number {
+  let count = 1;
+  let at = 0;
+  for (const part of parts) {
+    if (at && at + part > width) {
+      count++;
+      at = 0;
+    }
+    at += part;
+  }
+  return count;
 }
 
 const r = (value: number) => Math.round(value * 10) / 10;
