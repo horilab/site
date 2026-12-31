@@ -28,7 +28,19 @@ export function turn(v: Vec3, axis: Vec3, degrees: number): Vec3 {
   return add(add(scale(v, Math.cos(angle)), cross(axis, v), Math.sin(angle)), along);
 }
 
+/** 화면의 자리 [화면 칸] */
 export type Vec2 = readonly [number, number];
+
+/** a + b × k */
+export const shift = (a: Vec2, b: Vec2, k = 1): Vec2 => [a[0] + b[0] * k, a[1] + b[1] * k];
+
+export const apart = (a: Vec2, b: Vec2): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
+
+/** a에서 b로 가는 쪽 (길이 1) */
+export function heading(a: Vec2, b: Vec2): Vec2 {
+  const length = apart(a, b) || 1;
+  return [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+}
 
 /** 점에서 두 점을 이은 선분까지의 거리 */
 export function toSegment(p: Vec2, a: Vec2, b: Vec2): number {
@@ -38,4 +50,4 @@ export function toSegment(p: Vec2, a: Vec2, b: Vec2): number {
   return Math.hypot(p[0] - a[0] - d[0] * t, p[1] - a[1] - d[1] * t);
 }
 
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
+export const clamp = (x: number, least = 0, most = 1): number => Math.min(most, Math.max(least, x));

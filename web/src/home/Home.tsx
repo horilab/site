@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useMemo } from "react";
 
 import type { Index } from "../contract/index";
-import { guideKey, useProgress } from "../data/progress";
+import { guideKey, useProgress, whereIn } from "../data/progress";
 import { chooseTheme, useTheme } from "../data/theme";
 import { guideAt, MAP } from "../ui/address";
 import { Go } from "../ui/Go";
@@ -32,7 +32,8 @@ export function Home({ index }: { index: Index }) {
   useSteps((by) => choose(at + by));
 
   const kept = keptOf(item);
-  const { act, count, done } = wordsOf(item, kept, !!index.map);
+  const went = item.guide && kept?.here ? whereIn(item.guide.steps, kept) : null;
+  const { act, count, done } = wordsOf(item, went, !!index.map);
   const design = item.guide && designOf(item.guide, kept?.seen ?? null);
 
   return (

@@ -11,10 +11,12 @@ import {
   Fn,
   frontFacing,
   materialColor,
+  materialReference,
   mix,
   normalWorldGeometry,
   outputStruct,
   positionView,
+  positionWorld,
   select,
   smoothstep,
   uniform,
@@ -31,8 +33,10 @@ import {
   InterpolationSamplingType,
   type Node,
   NodeMaterial,
+  Vector4,
 } from "three/webgpu";
 
+import type { Cut } from "../contract/guide";
 import type { Bag } from "./bag";
 import { flat, LINES } from "./palette";
 import { FACES } from "./shapes";
@@ -76,13 +80,30 @@ class Ink extends NodeMaterial {
   }
 }
 
+/** 잘라 보는 재질. 자른 자리로 보이는 속은 cap으로 메운다 */
+class CutInk extends NodeMaterial {
+  override readonly side = DoubleSide;
+
+  constructor(
+    readonly color: Color,
+    readonly cap: Color,
+    paint: Node,
+  ) {
+    super();
+    this.fragmentNode = paint;
+  }
+}
+
 /** 화면 하나가 쓰는 재질 */
 export class Inks {
   /** 부품 덩어리의 재질. 부품마다 색과 자란 정도가 따로 있다 (parts.ts) */
   readonly parts = new NodeMaterial();
   readonly #cap = uniform(flat(LINES.light.cap));
+  /** 자르는 면: 방향과 원점에서의 거리 */
+  readonly #plane = uniform(new Vector4());
   readonly #plain: Node;
-  readonly #made = new Map<string, Ink>();
+  readonly #cut: Node;
+  readonly #made = new Map<string, NodeMaterial>();
   readonly #bag: Bag;
 
   constructor(bag: Bag) {
@@ -101,21 +122,43 @@ export class Inks {
     this.parts.side = DoubleSide;
     bag.keep(this.parts);
     this.#plain = painted(filled(materialColor));
+    const cut = Fn(() => {
+      dot(positionWorld, this.#plane.xyz).add(this.#plane.w).lessThan(0).discard();
+      return select(
+        frontFacing,
+        materialColor,
+        materialReference("cap", "color") as unknown as Node<"vec3">,
+      );
+    });
+    this.#cut = painted(cut());
   }
 
   setCap(hex: string): void {
     this.#cap.value = flat(hex);
   }
 
-  /** 한 색의 재질. 같은 색은 한 번만 만든다. bothSides: 뒷면도 그린다 (얇은 것) */
+  /** 한 색의 재질. bothSides: 뒷면도 그린다 (얇은 것) */
   of(hex: string, bothSides = false): NodeMaterial {
-    const key = `${hex}${bothSides ? " both" : ""}`;
-    let ink = this.#made.get(key);
-    if (!ink) {
-      ink = this.#bag.keep(new Ink(flat(hex), this.#plain));
+    return this.#once(`${hex}${bothSides ? " both" : ""}`, () => {
+      const ink = new Ink(flat(hex), this.#plain);
       ink.side = bothSides ? DoubleSide : FrontSide;
-      this.#made.set(key, ink);
-    }
+      return ink;
+    });
+  }
+
+  /** 잘라 보는 재질. 어디를 자르는지는 cutAt으로 정한다 */
+  cut(hex: string, cap: string): NodeMaterial {
+    return this.#once(`${hex} ${cap}`, () => new CutInk(flat(hex), flat(cap), this.#cut));
+  }
+
+  cutAt({ dir, d }: Cut): void {
+    this.#plane.value.set(...dir, d);
+  }
+
+  /** 같은 것은 한 번만 만든다 */
+  #once(key: string, make: () => NodeMaterial): NodeMaterial {
+    let ink = this.#made.get(key);
+    if (!ink) this.#made.set(key, (ink = this.#bag.keep(make())));
     return ink;
   }
 }

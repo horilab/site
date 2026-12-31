@@ -69,8 +69,17 @@ export const LINES: Record<Theme, Lines> = {
   dark: { dark: "#0b0c0d", light: "#a4a9ae", onDark: 1, cap: "#4b4e52", accent: "#4d8aff" },
 };
 
-/** 공구와 손 화살의 색 */
-export const GEAR = { key: "#6d7277", blade: "#c2c6ca", handle: "#5a5e63", push: "#26282b" };
+/** 공구와 손 화살의 색. onDark는 어두운 화면에서 글 옆의 작은 그림에 그리는 공구다 */
+export const GEAR = {
+  key: "#6d7277",
+  blade: "#c2c6ca",
+  handle: "#5a5e63",
+  push: "#26282b",
+  onDark: "#c6cacf",
+};
+
+/** 맞는 모습과 틀린 모습의 색: 둘레를 자른 면, 맞닿는 것, 이번 것 */
+export const COMPARED = { cap: "#d3d6d9", against: "#8a9096", right: HOT.light, wrong: "#ff6a5c" };
 
 /**
  * 적은 값 그대로의 색. three는 색을 빛의 값으로 바꾸어 담는데, 이 그림은 빛을 셈하지 않으므로 바꾸지 않는다.

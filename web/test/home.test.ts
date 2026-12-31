@@ -10,9 +10,6 @@ import { index } from "./small";
 
 const entry = index.robots[0]!.guides[0]!;
 const [first, second] = entry.steps;
-const at = "2026-12-31T19:00:00+09:00";
-/** 이 단계들을 완료했다 */
-const did = (...steps: string[]) => steps.map((step) => ({ step, print: "", at }));
 
 describe("목록", () => {
   it("로봇을 적힌 차례대로 놓고 맨 뒤에 전체 지도를 둔다", () => {
@@ -40,13 +37,12 @@ describe("목록", () => {
 
 describe("글", () => {
   const [robot] = itemsOf(index) as [Item];
-  const here = (step: string) => ({ step, at });
 
   it("시작 전에는 가이드의 이름과 단계 수를 보인다", () => {
     expect(wordsOf(robot, null, true)).toEqual({
       act: {
         label: "조립 시작",
-        to: { robot: "boxarm", guide: "boxes", step: null },
+        to: { robot: "boxarm", guide: "boxes", step: first!.id },
         title: "상자 다섯",
         note: "4단계",
       },
@@ -56,7 +52,7 @@ describe("글", () => {
   });
 
   it("하던 중이면 보던 단계로 이어 간다", () => {
-    expect(wordsOf(robot, { here: here(second!.id), done: did(first!.id) }, true)).toEqual({
+    expect(wordsOf(robot, { at: 1, left: 3 }, true)).toEqual({
       act: {
         label: "이어서 하기",
         to: { robot: "boxarm", guide: "boxes", step: second!.id },
@@ -68,16 +64,9 @@ describe("글", () => {
     });
   });
 
-  it("보던 단계가 없어진 판이면 아직 안 한 첫 단계로 간다", () => {
-    const words = wordsOf(robot, { here: here("gone"), done: did("gone", first!.id) }, true);
-    expect(words.act).toMatchObject({ to: { step: second!.id } });
-    expect(words).toMatchObject({ count: { at: 2 }, done: 1 / 4 });
-  });
-
   it("다 했으면 처음부터 다시 본다", () => {
-    const done = did(...entry.steps.map(({ id }) => id));
-    const words = wordsOf(robot, { here: here(entry.steps.at(-1)!.id), done }, true);
-    expect(words).toMatchObject({ act: { label: "다시 보기", to: { step: null } }, done: 1 });
+    const words = wordsOf(robot, { at: 3, left: 0 }, true);
+    expect(words).toMatchObject({ act: { label: "다시 보기", to: { step: first!.id } }, done: 1 });
     expect(words.count).toEqual({ at: 4, all: 4 });
   });
 

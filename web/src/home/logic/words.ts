@@ -1,14 +1,13 @@
 // 메인의 글: 고른 것에서 지금 할 수 있는 일, 어디까지 했나, 3D와 가이드가 지금 설계의 것인가
 
-import type { GuideState } from "../../contract/api";
 import type { GuideEntry } from "../../contract/index";
 import type { Item } from "./items";
 
 /** 누르면 가는 단추와 그 옆의 글 */
 export interface Act {
   label: string;
-  /** 가이드의 한 단계(null이면 처음)나 전체 지도 */
-  to: { robot: string; guide: string; step: string | null } | "map";
+  /** 가이드의 한 단계나 전체 지도 */
+  to: { robot: string; guide: string; step: string } | "map";
   title: string;
   note: string;
 }
@@ -22,12 +21,15 @@ export interface Words {
   done: number;
 }
 
-/** kept는 이 가이드에 적힌 진행이다. 연 적이 없으면 null이다 */
-export function wordsOf(
-  { id, guide }: Item,
-  kept: Pick<GuideState, "here" | "done"> | null,
-  hasMap: boolean,
-): Words {
+/** 이 가이드에서 이어 할 자리와 아직 안 한 단계의 수 */
+export interface Went {
+  /** 몇 번째 단계 (0부터) */
+  at: number;
+  left: number;
+}
+
+/** went는 가이드를 연 적이 없으면 null이다 */
+export function wordsOf({ id, guide }: Item, went: Went | null, hasMap: boolean): Words {
   const only = (act: Act | string): Words => ({ act, count: null, done: 0 });
   if (id === null)
     return only(
@@ -38,20 +40,15 @@ export function wordsOf(
   if (!guide) return only("조립 가이드가 아직 없습니다");
 
   const { title, steps } = guide;
-  const to = (step: string | null) => ({ robot: id, guide: guide.id, step });
-  if (!kept?.here)
-    return only({ label: "조립 시작", to: to(null), title, note: `${steps.length}단계` });
-
-  const done = new Set(kept.done.map(({ step }) => step));
-  const left = steps.filter((step) => !done.has(step.id));
-  // 보던 단계가 이 판에서 없어졌으면 아직 안 한 첫 단계다
-  const here = steps.find(({ id }) => id === kept.here!.step) ?? left[0] ?? steps.at(-1)!;
+  const to = (at: number) => ({ robot: id, guide: guide.id, step: steps[at]!.id });
+  if (!went) return only({ label: "조립 시작", to: to(0), title, note: `${steps.length}단계` });
+  const { at, left } = went;
   return {
-    act: left.length
-      ? { label: "이어서 하기", to: to(here.id), title: here.title, note: title }
-      : { label: "다시 보기", to: to(null), title, note: "다 조립했습니다" },
-    count: { at: steps.indexOf(here) + 1, all: steps.length },
-    done: 1 - left.length / steps.length,
+    act: left
+      ? { label: "이어서 하기", to: to(at), title: steps[at]!.title, note: title }
+      : { label: "다시 보기", to: to(0), title, note: "다 조립했습니다" },
+    count: { at: at + 1, all: steps.length },
+    done: 1 - left / steps.length,
   };
 }
 

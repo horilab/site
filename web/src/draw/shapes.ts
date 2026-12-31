@@ -30,8 +30,6 @@ export interface Shape {
    */
   geometry: BufferGeometry;
   box: Box3;
-  /** 둘레 상자의 꼭짓점 여덟 */
-  corners: Vector3[];
 }
 
 export type Shapes = ReadonlyMap<string, Shape>;
@@ -42,8 +40,7 @@ export async function readShapes(data: ArrayBuffer, parts: Part[]): Promise<Shap
   parts.forEach((part, i) => {
     const geometry = toGeometry(find(part.id), (i + 1) * FACES, part.grows ?? false);
     geometry.computeBoundingBox();
-    const box = geometry.boundingBox ?? new Box3();
-    shapes.set(part.id, { part, geometry, box, corners: cornersOf(box) });
+    shapes.set(part.id, { part, geometry, box: geometry.boundingBox ?? new Box3() });
   });
   return shapes;
 }
@@ -85,10 +82,4 @@ function positions(packed: BufferGeometry, matrix: Matrix4): Float32Array {
       .toArray(out, i * 3);
   }
   return out;
-}
-
-function cornersOf({ min, max }: Box3): Vector3[] {
-  return [0, 1, 2, 3, 4, 5, 6, 7].map(
-    (i) => new Vector3(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z),
-  );
 }

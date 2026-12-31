@@ -144,7 +144,7 @@ describe("화면의 경계 (린트)", () => {
     [
       "메인에서 가이드",
       "web/src/home/Wrong.tsx",
-      `import { Picture } from "../guide/Picture";\nexport const wrong = Picture;`,
+      `import { walkOf } from "../guide/logic/walk";\nexport const wrong = walkOf;`,
       /다른 화면을 부르지 않는다/,
     ],
     [

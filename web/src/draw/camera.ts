@@ -26,21 +26,27 @@ export function newAim(): Aim {
   return { turn: new Quaternion(), center: new Vector3(), height: 0, need: 100 };
 }
 
-export function aimAt(view: View, room: Room): Aim {
+/** 위와 보는 쪽을 맞추는 돌림과 눈의 높이 */
+export function turnOf(view: Pick<View, "up" | "toward">): Pick<Aim, "turn" | "height"> {
   const up = new Vector3(...view.up);
   const toward = new Vector3(...view.toward);
   const rise = toward.dot(up);
   const back = toward.addScaledVector(up, -rise).normalize().negate();
   const right = new Vector3().crossVectors(back, up);
-  const turn = new Quaternion().setFromRotationMatrix(
-    new Matrix4().makeBasis(right, back, up).transpose(),
-  );
+  const basis = new Matrix4().makeBasis(right, back, up).transpose();
+  return { turn: new Quaternion().setFromRotationMatrix(basis), height: Math.asin(rise) };
+}
+
+export function aimAt(view: View, room: Room): Aim {
   const need = Math.max(
     (view.height * room.height) / (room.bottom - room.top),
     (view.width * room.height) / (room.right - room.left),
   );
-  return { turn, center: new Vector3(...view.center), height: Math.asin(rise), need: need / FILL };
+  return { ...turnOf(view), center: new Vector3(...view.center), need: need / FILL };
 }
+
+/** 이 자리에서 위아래로 더 돌릴 수 있는 끝 [rad] */
+export const tiltsAt = ({ height }: Aim): [number, number] => [LOWEST - height, HIGHEST - height];
 
 /** 두 자리 사이 */
 export function between(from: Aim, to: Aim, share: number): Aim {

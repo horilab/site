@@ -91,7 +91,7 @@ describe("메인", () => {
   });
 
   it("하던 가이드가 있으면 그 단계로 이어 간다", async () => {
-    expect(await page.run(`${GO}.getAttribute("href")`)).toBe("/boxarm/boxes");
+    expect(await page.run(`${GO}.getAttribute("href")`)).toBe("/boxarm/boxes/servo-into-base");
     const [{ steps, now }] = index.robots[0]!.guides as [(typeof index.robots)[0]["guides"][0]];
     const kept = {
       seen: now.print,

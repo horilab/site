@@ -2,10 +2,13 @@
 
 import {
   BatchedMesh,
+  type Box3,
   BufferGeometry,
   type Intersection,
   Matrix4,
   NodeMaterial,
+  Sphere,
+  Vector3,
   Vector4,
 } from "three/webgpu";
 
@@ -21,6 +24,7 @@ const HOME = new Matrix4();
 
 interface Placed {
   part: Part;
+  box: Box3;
   /** 덩어리에서 몇 번째인가 */
   index: number;
   /** 색과 자란 정도 */
@@ -53,9 +57,9 @@ export class Parts {
     this.batch.frustumCulled = false;
     this.batch.perObjectFrustumCulled = false;
     this.batch.sortObjects = false;
-    for (const [id, { part, geometry }] of shapes) {
+    for (const [id, { part, geometry, box }] of shapes) {
       const index = this.batch.addInstance(this.batch.addGeometry(geometry));
-      this.#placed.set(id, { part, index, paint: new Vector4(1, 1, 1, WHOLE) });
+      this.#placed.set(id, { part, box, index, paint: new Vector4(1, 1, 1, WHOLE) });
       this.#order[index] = id;
       this.batch.setVisibleAt(index, false);
       this.batch.setColorAt(index, this.#of(id).paint);
@@ -64,6 +68,20 @@ export class Parts {
 
   part(id: string): Part {
     return this.#of(id).part;
+  }
+
+  /** 제자리에서의 둘레 상자 */
+  box(id: string): Box3 {
+    return this.#of(id).box;
+  }
+
+  /** 제자리에서의 점들. least를 주면 고르게 그만큼만 고른다 (그보다 조금 많을 수 있다) */
+  *points(id: string, least = Infinity): Generator<Vector3> {
+    const { start, count } = this.#vertices(id);
+    const step = Math.max(1, Math.floor(count / least));
+    const position = this.batch.geometry.getAttribute("position");
+    for (let i = Math.floor(step / 2); i < count; i += step)
+      yield new Vector3().fromBufferAttribute(position, start + i);
   }
 
   /** 모두 감추고 제자리로 돌린다 */
@@ -119,8 +137,11 @@ export class Parts {
       piece = this.#bag.keep(new BufferGeometry());
       piece.attributes = this.batch.geometry.attributes;
       piece.index = this.batch.geometry.index;
-      const range = this.batch.getGeometryRangeAt(this.batch.getGeometryIdAt(this.#of(id).index))!;
+      const range = this.batch.getGeometryRangeAt(this.#shapeOf(id))!;
       piece.setDrawRange(range.start, range.count);
+      // 적어 두지 않으면 three가 덩어리의 점을 모두 보고 셈한다
+      piece.boundingBox = this.box(id);
+      piece.boundingSphere = this.box(id).getBoundingSphere(new Sphere());
       this.#pieces.set(id, piece);
     }
     return piece;
@@ -129,6 +150,20 @@ export class Parts {
   /** 광선에 맞은 자리가 어느 부품인가 */
   idOf(hit: Intersection): string | null {
     return (hit.object === this.batch && this.#order[hit.batchId ?? -1]) || null;
+  }
+
+  /** 덩어리에 담은 모양의 번호 */
+  #shapeOf(id: string): number {
+    return this.batch.getGeometryIdAt(this.#of(id).index);
+  }
+
+  #vertices(id: string): { start: number; count: number } {
+    // 형 선언에 점의 구간이 빠져 있다 (three 0.187)
+    const range = this.batch.getGeometryRangeAt(this.#shapeOf(id)) as unknown as {
+      vertexStart: number;
+      vertexCount: number;
+    };
+    return { start: range.vertexStart, count: range.vertexCount };
   }
 
   #of(id: string): Placed {

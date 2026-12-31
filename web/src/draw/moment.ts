@@ -1,5 +1,7 @@
 // 그리기에 넘기는 값의 꼴. 숫자만 있고 three를 모른다: 셈은 `guide/logic`이 하고, `draw`는 받은 대로 놓는다.
 
+import type { Vec3 } from "../contract/guide";
+
 /** 한 순간에 이번 것들이 어디에 있나 */
 export interface Moment {
   /** 앞 단계의 방향에서 이 단계의 방향으로 돌아온 만큼 (0 ~ 1) */
@@ -13,8 +15,8 @@ export interface Moment {
 }
 
 export interface MoveMoment {
-  /** 제자리까지 남은 길 [mm] */
-  left: number;
+  /** 제자리에서 떨어진 자리 [mm] */
+  away: Vec3;
   /** 조여진 각도 [rad] */
   spun: number;
   /** 길을 온 만큼 (0 ~ 1) */

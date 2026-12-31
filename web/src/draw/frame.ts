@@ -44,6 +44,10 @@ export class Frame {
   readonly #watch: ResizeObserver;
   #drawing: Drawing | null = null;
   #changed = false;
+  /** 그리는 틈에 할 일 */
+  #jobs: (() => void)[] = [];
+  /** 앞 장에 이어 그리고 있다 */
+  #awake = false;
   #next = 0;
   #drawn = false;
   /** 한 장에 감당하는 몫. 벅찬 장이 두 번 이어지면 반으로 준다 */
@@ -88,9 +92,19 @@ export class Frame {
     this.#ask();
   }
 
+  /**
+   * 그리는 틈에 한 장에 하나씩 한다. 그리개를 같이 쓰는 작은 그림이 여기로 온다. 쉬다가 그림이 바뀐 첫 장에는 하지 않는다: 누른
+   * 것이 먼저 보여야 한다
+   */
+  later(job: () => void): void {
+    this.#jobs.push(job);
+    this.#ask();
+  }
+
   dispose(): void {
     cancelAnimationFrame(this.#next);
     this.#drawing = null;
+    this.#jobs = [];
     this.#watch.disconnect();
     this.#canvas.remove();
     void this.renderer.dispose();
@@ -116,13 +130,16 @@ export class Frame {
     if (!drawing) return;
     this.#ease(now);
     const moving = this.onFrame?.(now) ?? false;
+    const waking = !this.#awake && this.#changed;
+    this.#awake = true;
     if (this.#changed || moving) {
       this.#changed = false;
       drawing.first(this.#share);
       if (moving || !drawing.finished) this.#began = now;
       this.#tell();
     } else if (!drawing.finished) drawing.more();
-    if (moving || !drawing.finished) this.#ask();
+    if (!waking) this.#jobs.shift()?.();
+    if (moving || !drawing.finished || this.#jobs.length) this.#ask();
     else {
       this.#rest();
       this.onFinished?.();
@@ -138,6 +155,7 @@ export class Frame {
 
   /** three는 한 번 그리면 장마다 제 시계를 돌린다. 멈출 때 끄고, 다시 그리면 three가 켠다 (밖으로 낸 이름이 없다) */
   #rest(): void {
+    this.#awake = false;
     (this.renderer as unknown as { _animation?: { stop(): void } })._animation?.stop();
   }
 

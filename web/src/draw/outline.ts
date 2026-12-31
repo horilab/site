@@ -219,10 +219,10 @@ export class Outline {
     this.#renderer.render(this.#scene, camera);
   }
 
-  /** 화면의 그림 위에 띠를 얹는다. width는 띠의 폭 [화면 칸] */
-  show(width: number): void {
+  /** 올린 그림 위에 띠를 얹는다. width는 띠의 폭 [화면 칸], to는 그림을 올린 곳 (null이면 화면) */
+  show(width: number, to: RenderTarget | null): void {
     this.#width.value = width;
-    this.#renderer.setRenderTarget(null);
+    this.#renderer.setRenderTarget(to);
     this.#renderer.autoClear = false;
     this.#band.render(this.#renderer);
   }

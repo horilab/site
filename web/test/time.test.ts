@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { Step } from "../src/contract/guide";
+import type { Leg, Step } from "../src/contract/guide";
 import { HOOKED, momentAt, still, timetable } from "../src/guide/logic/time";
 import { step } from "./small";
+
+/** 위로 곧게 떨어진 만큼 */
+const up = (length: number) => [0, 0, length];
 
 const screw = step("lid-screw");
 const wire = step("lead-to-base");
@@ -20,7 +23,7 @@ const three: Step = {
 describe("정지 그림", () => {
   it("이번 것은 끼우기 전의 자리에 떨어져 있다", () => {
     const { moves, tool, turned } = still(step("servo-into-base"));
-    expect(moves).toEqual([expect.objectContaining({ left: 20, entered: 0, spun: 0 })]);
+    expect(moves).toEqual([expect.objectContaining({ away: up(20), entered: 0, spun: 0 })]);
     expect(tool).toBeNull();
     expect(turned).toBe(1);
   });
@@ -28,10 +31,10 @@ describe("정지 그림", () => {
   it("나사는 첫째만 렌치가 돌리는 중이고 나머지는 떨어져 있다", () => {
     const { moves, tool } = still(three);
     expect(moves.map((move) => move.entered)).toEqual([1, 0, 0]);
-    expect(moves[0]!.left).toBeCloseTo(HOOKED * 0.4);
-    expect(moves[1]!.left).toBe(18);
+    expect(moves[0]!.away[2]).toBeCloseTo(HOOKED * 0.4);
+    expect(moves[1]!.away).toEqual(up(18));
     expect(tool).toMatchObject({ turn: 0 });
-    expect(tool!.lift).toBeCloseTo(moves[0]!.left);
+    expect(tool!.lift).toBeCloseTo(moves[0]!.away[2]);
   });
 
   it("선은 다 이어진 모습이다", () => {
@@ -48,13 +51,34 @@ describe("움직임", () => {
       const start = momentAt(one, table, table.apart);
       const end = momentAt(one, table, table.end);
       for (const [i, move] of one.moves.entries()) {
-        expect(start.moves[i]!.left).toBe(move.path.reduce((sum, leg) => sum + leg.length, 0));
-        expect(end.moves[i]!.left).toBeCloseTo(0);
+        expect(start.moves[i]!.away).toEqual(up(move.path[0]!.length));
+        expect(end.moves[i]!.away[2]).toBeCloseTo(0);
       }
       expect(end.grown).toBeGreaterThan(1);
       expect(table.rest).toBeGreaterThan(table.end);
     },
   );
+
+  it("꺾인 길은 나온 차례의 거꾸로 들어간다: 옆으로 온 뒤 내려앉는다", () => {
+    const servo = step("servo-into-base");
+    const path: Leg[] = [
+      { dir: [0, 0, 1], length: 10 },
+      { dir: [1, 0, 0], length: 30 },
+    ];
+    const bent: Step = { ...servo, moves: [{ parts: ["servo"], path }] };
+    expect(still(bent).moves[0]!.away).toEqual([30, 0, 10]);
+    const table = timetable(bent);
+    const seen = [0.2, 0.5, 0.8].map((share) => {
+      const { away } = momentAt(bent, table, table.enter + share * 1.05).moves[0]!;
+      return [away[0] > 0, away[2] === 10];
+    });
+    // 옆으로 오는 중, 옆으로 오는 중, 다 와서 내려가는 중
+    expect(seen).toEqual([
+      [true, true],
+      [true, true],
+      [false, false],
+    ]);
+  });
 
   it("뒤집는 단계는 앞 단계의 방향에서 시작한다", () => {
     const table = timetable(wire);
@@ -66,11 +90,11 @@ describe("움직임", () => {
   it("나사는 손으로 건 높이까지 내려온 뒤, 렌치가 차례대로 조인다", () => {
     const table = timetable(three);
     const hooked = momentAt(three, table, table.turn);
-    expect(hooked.moves.map((move) => move.left)).toEqual([HOOKED, HOOKED, HOOKED]);
+    expect(hooked.moves.map((move) => move.away)).toEqual([up(HOOKED), up(HOOKED), up(HOOKED)]);
     for (const turn of [0, 1, 2]) {
       const { tool, moves } = momentAt(three, table, table.turn + (turn + 0.99) * table.perTurn);
       expect(tool!.turn).toBe(turn);
-      expect(moves.map((move) => move.left < 0.01)).toEqual([0, 1, 2].map((i) => i <= turn));
+      expect(moves.map((move) => move.away[2] < 0.01)).toEqual([0, 1, 2].map((i) => i <= turn));
     }
   });
 

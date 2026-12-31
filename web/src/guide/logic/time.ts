@@ -3,10 +3,10 @@
 // 기본은 정지 그림이다: 이번 것은 끼우기 전의 자리에 떠 있고, 나사는 첫째만 렌치가 돌리는 중이다. 움직임은 눌렀을 때만
 // 한 번 돈다: (뒤집기) → 끼우기 → 선 지나가기 → 차례대로 조이기.
 
-import type { Move, Step } from "../../contract/guide";
+import type { Leg, Step, Vec3 } from "../../contract/guide";
 import type { Moment, MoveMoment, ToolMoment } from "../../draw/moment";
 import { armAngle, sightOf } from "./sight";
-import { clamp } from "./vec";
+import { add, clamp } from "./vec";
 
 /** 나사를 손으로 걸어 둔 높이 [mm] */
 export const HOOKED = 2.6;
@@ -66,12 +66,17 @@ export function timetable({ moves, wires = [], tool, flips = false }: Step): Tim
   return { apart, enter, gap, entered, wire, wired, turn, perTurn, end, rest: end + LINGER };
 }
 
-const lengthOf = (move: Move): number => move.path.reduce((sum, leg) => sum + leg.length, 0);
-
-/** 제자리까지 남은 길. 나사는 손으로 건 높이까지만 들어가고, 조이면서 마저 내려간다 */
-function leftOf(move: Move, entered: number, tightened: number | null): number {
-  const left = lengthOf(move) * (1 - entered);
-  return tightened === null ? left : Math.max(left, HOOKED * (1 - tightened));
+/** 제자리에서 떨어진 자리. 나사는 손으로 건 높이까지만 들어가고, 조이면서 마저 내려간다 */
+function awayOf(path: Leg[], entered: number, tightened: number | null): Vec3 {
+  const whole = path.reduce((sum, leg) => sum + leg.length, 0);
+  let left = Math.max(whole * (1 - entered), HOOKED * (1 - (tightened ?? 1)));
+  let away: Vec3 = [0, 0, 0];
+  for (const { dir, length } of path) {
+    const part = Math.min(length, left);
+    away = add(away, dir, part);
+    left -= part;
+  }
+  return away;
 }
 
 /** 정지 그림 */
@@ -82,7 +87,7 @@ export function still(step: Step): Moment {
     const entered = turn === 0 ? 1 : 0;
     const tightened = turn < 0 ? null : turn === 0 ? STILL_TURNED : 0;
     return {
-      left: leftOf(move, entered, tightened),
+      away: awayOf(move.path, entered, tightened),
       spun: (tightened ?? 0) * SPIN,
       entered,
       press: PRESS,
@@ -114,7 +119,7 @@ export function momentAt(step: Step, table: Timetable, t: number): Moment {
     const tightened = turn < 0 ? null : tightenedAt(turn);
     const pressing = entered === 1 && t < table.end;
     return {
-      left: leftOf(move, entered, tightened),
+      away: awayOf(move.path, entered, tightened),
       spun: (tightened ?? 0) * SPIN,
       entered,
       press: PRESS + (pressing ? 1.6 - 1.6 * Math.cos((t - table.entered) * 5.2) : 0),
