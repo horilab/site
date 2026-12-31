@@ -1,0 +1,83 @@
+# 정문: NAS에서 HTTPS를 받아 이름마다 내거나 넘긴다 (docs/decisions/0001-site-build.md의 1).
+{
+	auto_https off
+	admin unix//run/caddy.sock
+	servers {
+		protocols h1 h2
+	}
+}
+
+# 인증서는 NAS가 갱신하는 *.home 인증서 파일 하나(열쇠와 사슬)다. 갱신된 것은 run.sh가 알아채 다시 읽힌다
+(home) {
+	tls /certs/home.pem /certs/home.pem
+}
+
+# 이름에 내용의 지문이 있는 파일: 한 번 받으면 다시 묻지 않는다
+(kept) {
+	@there file
+	header @there Cache-Control "public, max-age=31536000, immutable"
+	file_server {
+		precompressed zstd br gzip
+	}
+}
+
+site.{$HOME_DOMAIN}:8443 {
+	import home
+	# 우리 파일만 부른다. 다른 사이트가 이 화면을 제 화면 속에 끼우지 못한다
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+	}
+
+	# 화면의 문과 Claude의 문. 서버를 갈아 끼우는 몇 초는 기다렸다 넘긴다
+	@doors path /api/* /mcp
+	handle @doors {
+		reverse_proxy server:8000 {
+			lb_try_duration 10s
+		}
+	}
+
+	# 지금 판을 가리키는 파일은 늘 묻고, 묶음은 다시 묻지 않는다
+	handle /bundles/index.json {
+		root /srv
+		header Cache-Control no-cache
+		file_server
+	}
+	handle /bundles/* {
+		root /srv
+		import kept
+	}
+
+	handle /assets/* {
+		root /srv/web
+		import kept
+	}
+	# 나머지 주소는 화면이 가른다
+	handle {
+		root /srv/web
+		header Cache-Control no-cache
+		try_files {path} /index.html
+		file_server {
+			precompressed zstd br gzip
+		}
+	}
+}
+
+# CVAT (jenga docs/decisions/0010-annotation-tool.md의 2): 집 PC의 CVAT로 넘긴다.
+# - Host는 CVAT의 길 규칙이 받는 localhost로 바꾸고, 원래 이름과 https는 X-Forwarded-*로 알린다. CVAT의 traefik이 정문에서
+#   온 X-Forwarded-*를 믿게 해 두어야(jenga base/annotate/cvat/compose.override.yml) 로그인 보안 검사가 브라우저의 주소와 맞는다.
+# - 집 PC는 CVAT 문(8080)을 이 NAS에서 오는 연결에만 연다 (집 PC의 방화벽). 꺼져 있으면 5초 안에 알린다.
+cvat.{$HOME_DOMAIN}:8443 {
+	import home
+	reverse_proxy {$HOME_PC}:8080 {
+		header_up Host localhost
+		transport http {
+			dial_timeout 5s
+		}
+	}
+}
+
+# 모르는 이름은 답하지 않고 끊는다. 여기에 인증서를 걸지 않는다: 걸면 남의 이름으로 인사해도 우리 인증서(와 도메인)를 내준다
+:8443 {
+	abort
+}

@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO photo (sha, kind, width, height, bytes) VALUES ($1, $2, $3, $4, $5)\n             ON CONFLICT (sha) DO UPDATE SET sha = EXCLUDED.sha RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "photo",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": ["Text", "Text", "Int4", "Int4", "Int4"]
+    },
+    "nullable": [false]
+  },
+  "hash": "23d31a4b0d2bff4927f72aa04e23a747a3226658c685998571120daa773348e4"
+}

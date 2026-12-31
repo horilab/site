@@ -8,8 +8,8 @@ mod fault;
 mod file;
 pub mod guide;
 pub mod model;
-mod rule;
+pub mod rule;
 pub mod shelf;
 
 pub use fault::Fault;
-pub use file::print;
+pub use file::{print, sum};

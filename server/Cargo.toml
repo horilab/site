@@ -12,17 +12,28 @@ name = "site"
 path = "src/main.rs"
 
 [dependencies]
+# 화면의 문(/api). 문 둘이 한 주소에 산다
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio"] }
+base64 = "0.22.1"
+futures-util = { version = "0.3.34", default-features = false }
+# Claude의 문(/mcp). MCP 공식 꾸러미
+rmcp = { version = "=3.17.0", default-features = false, features = ["macros", "server", "transport-streamable-http-server"] }
 # 화면 타입과 검사의 원본은 이 크레이트의 types다. 칸 차례를 적은 차례 그대로 낸다 (horibot-api와 같은 설정)
 schemars = { version = "=1.2.3", features = ["preserve_order"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
-# 묶음의 지문: 폴더 이름이 내용의 지문이다
+# 묶음과 사진의 지문: 폴더와 파일의 이름이 내용의 지문이다
 sha2 = "0.11.3"
-# 설계가 바뀐 때(RFC 3339)를 견주어 지금 판을 고른다
-time = { version = "0.3.55", features = ["parsing"] }
+# 빌드할 때 진짜 표에 물어본 것(.sqlx)과 SQL을 견준다. SQL을 고치면 `corepack pnpm queries`로 다시 뽑는다
+sqlx = { version = "0.9.1", default-features = false, features = ["macros", "migrate", "postgres", "runtime-tokio", "time"] }
+# 때(RFC 3339)를 읽고 쓴다. 설계가 바뀐 때를 견주어 지금 판을 고르기도 한다
+time = { version = "0.3.55", features = ["formatting", "macros", "parsing"] }
+tokio = { version = "1.54.1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 
 [lints]
 workspace = true
 
 [dev-dependencies]
+http-body-util = "0.1.5"
 tempfile = "3.23.0"
+tower = { version = "0.5.3", features = ["util"] }

@@ -53,7 +53,7 @@ export class Chrome {
     this.#port = port;
   }
 
-  static async open(): Promise<Chrome> {
+  static async open(more: string[] = []): Promise<Chrome> {
     const path = PLACES.find((place) => place && existsSync(place));
     if (!path) throw new Error("크롬을 찾지 못했다. 환경 변수 CHROME에 실행 파일의 자리를 적는다");
     const profile = mkdtempSync(join(tmpdir(), "site-chrome-"));
@@ -63,6 +63,7 @@ export class Chrome {
       `--user-data-dir=${profile}`,
       "--no-first-run",
       "--hide-scrollbars",
+      ...more,
       "about:blank",
     ];
     const process = spawn(path, flags, { stdio: "ignore" });
@@ -182,10 +183,10 @@ export class Page {
     throw new Error(`기다려도 참이 되지 않는다: ${expression}\n${this.faults.join("\n")}`);
   }
 
-  /** 지금 화면이나 그 한 네모 (PNG) */
-  async shot(clip?: Clip): Promise<Buffer> {
+  /** 지금 화면이나 그 한 네모. 화질(0 ~ 100)을 주면 WebP이고, 주지 않으면 PNG다 */
+  async shot(clip?: Clip, quality?: number): Promise<Buffer> {
     const { data } = await this.send("Page.captureScreenshot", {
-      format: "png",
+      ...(quality === undefined ? { format: "png" } : { format: "webp", quality }),
       ...(clip && { clip: { ...clip, scale: 1 } }),
     });
     return Buffer.from(String(data), "base64");

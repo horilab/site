@@ -1,5 +1,7 @@
 // 묶음(3D와 단계)을 받아 온다. 서버와 묶음에 말하는 곳은 이 폴더뿐이다.
 
+import { create } from "zustand";
+
 import type { Guide } from "../contract/guide";
 import type { Index } from "../contract/index";
 import type { Model } from "../contract/model";
@@ -22,7 +24,17 @@ export interface GuideBundle {
 }
 
 /** 지금 판을 가리키는 표 */
-export const loadIndex = () => read<Index>("index.json", INDEX_FORMAT);
+export const useIndex = create<{ index: Index | null }>(() => ({ index: null }));
+
+export async function loadIndex(): Promise<void> {
+  const index = await read<Index>("index.json", INDEX_FORMAT);
+  // 그대로면 화면을 다시 그리지 않는다
+  if (JSON.stringify(index) !== JSON.stringify(useIndex.getState().index))
+    useIndex.setState({ index });
+}
+
+/** 표가 바뀌었다는 말을 듣고 다시 읽는다. 못 읽으면 앞의 것을 그대로 쓴다 */
+export const refreshIndex = () => loadIndex().catch((error: unknown) => console.warn(error));
 
 /** 메인에 세우는 로봇 하나. print는 판의 지문이다 */
 export async function loadModel(robot: string, print: string): Promise<ModelBundle> {

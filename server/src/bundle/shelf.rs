@@ -15,6 +15,7 @@ use std::path::Path;
 
 use time::OffsetDateTime;
 
+use super::file::{numbered, read};
 use super::rule::{is_name, time};
 use super::{Fault, guide, model, print};
 use crate::types::{
@@ -22,6 +23,8 @@ use crate::types::{
 };
 
 pub const INDEX_FILE: &str = "index.json";
+/// `index.json`이 넘으면 안 되는 크기 [바이트]
+const INDEX_LIMIT: u64 = 1 << 20;
 /// 메인에 세우는 로봇이 놓이는 폴더. 가이드의 이름으로는 쓰지 못한다
 const MODEL: &str = "model";
 
@@ -33,6 +36,12 @@ struct Found<T> {
     edition: Edition,
     time: OffsetDateTime,
     what: T,
+}
+
+/// 지금 판을 가리키는 표를 읽는다
+pub fn load(shelf: &Path) -> Result<Index, Fault> {
+    let data = read(shelf, INDEX_FILE, INDEX_LIMIT)?;
+    numbered(INDEX_FILE, &data, INDEX_FORMAT)
 }
 
 /// 선반을 훑는다. 막힌 판이 하나라도 있으면 표를 만들지 않고 막힌 곳을 모두 알린다

@@ -5,10 +5,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, afterEach, beforeAll, expect } from "vitest";
 
 import { Chrome, type Clip, type Page, type Window } from "../../tools/src/chrome";
-import { openSite, type Site } from "./shelf";
+import { DRAWN, openSite, type Site } from "../../tools/src/site";
 
-/** 첫 그림이 나왔다 */
-export const DRAWN = `document.querySelector("[data-drawn] canvas")`;
+export { DRAWN };
 
 /**
  * 쪽마다 맨 먼저 돈다. busy는 그래픽 카드에 맡긴 일과 다음 장을 부른 수이고, alive는 그래픽 카드에 만들어 두고 치우지 않은
@@ -51,12 +50,15 @@ export interface Visit extends Partial<Window> {
 }
 
 /** 시험 파일의 맨 위에서 한 번 부른다. 돌려준 것으로 시험마다 새 창을 연다 */
-export function visits(size: Window): (path: string, visit?: Visit) => Promise<Page> {
+export function visits(
+  size: Window,
+  opening: () => Promise<Site> = () => openSite(),
+): (path: string, visit?: Visit) => Promise<Page> {
   let site: Site;
   let chrome: Chrome;
   let pages: Page[] = [];
   beforeAll(async () => {
-    [site, chrome] = await Promise.all([openSite(), Chrome.open()]);
+    [site, chrome] = await Promise.all([opening(), Chrome.open()]);
   });
   afterAll(async () => {
     await Promise.all([site?.close(), chrome?.close()]);

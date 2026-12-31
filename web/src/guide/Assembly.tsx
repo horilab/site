@@ -7,6 +7,7 @@ import { useLocation } from "wouter";
 import { useStore } from "zustand";
 
 import type { GuideBundle } from "../data/bundle";
+import { useLink } from "../data/link";
 import { guideKey, look, mark, NOTHING, open, useProgress, whereIn, write } from "../data/progress";
 import { useReading } from "../data/reading";
 import { chooseTheme, useTheme } from "../data/theme";
@@ -47,6 +48,7 @@ export function Assembly({ bundle: { guide, shapes }, print, first }: AssemblyPr
   const [bench] = useState(() => new Bench(guide, walk, shapes));
   const kept = useProgress((all) => all[key]) ?? NOTHING;
   const done = useMemo(() => new Set(kept.done.map(({ step }) => step)), [kept.done]);
+  const linked = useLink(({ on }) => on);
   const theme = useTheme();
   const reading = useReading(({ on }) => on);
   const peeled = useStore(bench.state, (seen) => seen.open);
@@ -193,7 +195,7 @@ export function Assembly({ bundle: { guide, shapes }, print, first }: AssemblyPr
           <Motion bench={bench} />
           <Return bench={bench} />
           <p className="pointer-events-none absolute right-(--pad) bottom-(--low) flex h-14.5 items-center gap-3 text-[0.9375rem] text-mute tabular-nums tall:hidden">
-            {kept.waiting.length > 0 && <span>저장 대기 {kept.waiting.length}</span>}
+            {!linked && kept.waiting.length > 0 && <span>저장 대기 {kept.waiting.length}</span>}
             <span>
               완료 {did} / {walk.stops.length}
             </span>

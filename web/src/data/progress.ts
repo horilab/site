@@ -1,7 +1,7 @@
 // 가이드마다 어디까지 했나: 완료, 보는 단계, 메모, 물음과 답.
 //
 // 원본은 저장 서버에 있고, 브라우저는 그것을 베낀 것과 아직 보내지 못한 것(waiting)을 갖는다. 서버가 꺼져 있어도 누른 것은
-// 바로 보이고, 돌아오면 보낸다. 서버가 생기기(status의 3단계) 전까지는 모두 보내지 못한 것이다.
+// 바로 보이고, 보내는 일은 link가 한다.
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -62,13 +62,31 @@ function send(guide: string, change: Change): void {
   }));
 }
 
+/** 서버에 적힌 것이 왔다. 아직 보내지 못한 것은 그 위에 다시 얹고, 보는 단계는 나중 것이 맞다 */
+export const arrive = (guide: string, state: GuideState) =>
+  keep(guide, ({ waiting, here }) => {
+    const { done, notes } = waiting.reduce<Pick<GuideState, "done" | "notes">>(
+      (now, change) => applied(now, change),
+      state,
+    );
+    const mine = here && (!state.here || Date.parse(here.at) > Date.parse(state.here.at));
+    return { asks: state.asks, done, notes, here: mine ? here : state.here };
+  });
+
+/** 이 번호의 것을 서버가 받았다 */
+export const sent = (guide: string, key: string) =>
+  keep(guide, ({ waiting }) => ({ waiting: waiting.filter((one) => one.sent.key !== key) }));
+
 /** 같은 단계의 메모를 이어 적는 동안에는 마지막 글만 남긴다 */
 function replaces(change: Change, other: Change): boolean {
   return change.door === "note" && other.door === "note" && change.sent.step === other.sent.step;
 }
 
 /** 보낼 것 하나가 적힌 뒤의 모습 */
-export function applied(state: GuideState, change: Change): Pick<GuideState, "done" | "notes"> {
+export function applied(
+  state: Pick<GuideState, "done" | "notes">,
+  change: Change,
+): Pick<GuideState, "done" | "notes"> {
   const { done, notes } = state;
   const { at } = change.sent;
   if (change.door === "note") {

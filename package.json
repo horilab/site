@@ -11,12 +11,14 @@
     "build": "pnpm --filter @site/web build",
     "preview": "pnpm --filter @site/web preview",
     "types": "node tools/src/types.ts",
+    "queries": "node tools/src/queries.ts",
     "small": "node tools/src/small.ts",
     "typecheck": "tsc -p web && tsc -p tools",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "rehearse": "vitest run --config tools/rehearse/vitest.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

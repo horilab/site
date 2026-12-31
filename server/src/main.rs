@@ -4,6 +4,8 @@
 //!     site print <묶음 폴더>                            내용의 지문 (폴더 이름으로 쓴다)
 //!     site index <선반>                                 폴더를 훑어 지금 판을 가리키는 index.json을 쓴다
 //!     site schema <폴더>                                타입에서 정의 파일(JSON Schema)을 뽑는다
+//!     site serve                                        저장 서버를 띄운다 (설정은 serve.rs의 표)
+//!     site health                                       떠 있는 서버가 괜찮은지 묻는다
 
 use std::env;
 use std::fs;
@@ -11,9 +13,10 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use site_server::bundle::{self, Fault, guide, model, shelf};
+use site_server::serve::{self, Settings};
 use site_server::types;
 
-const USAGE: &str = "쓰는 법: site check <묶음 폴더> [--before <앞 판 폴더>] | site print <묶음 폴더> | site index <선반> | site schema <폴더>";
+const USAGE: &str = "쓰는 법: site check <묶음 폴더> [--before <앞 판 폴더>] | site print <묶음 폴더> | site index <선반> | site schema <폴더> | site serve | site health";
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -26,6 +29,8 @@ fn main() -> ExitCode {
             .map_err(|e| format!("{folder}: {e}")),
         ["index", folder] => index(folder),
         ["schema", folder] => schema(Path::new(folder)),
+        ["serve"] => Settings::read().and_then(|settings| turn(serve::run(settings))),
+        ["health"] => turn(serve::health()),
         _ => Err(USAGE.to_owned()),
     };
     match done {
@@ -35,6 +40,16 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// 일꾼은 둘이면 된다: 화면 몇과 Claude 하나가 부른다
+fn turn(work: impl Future<Output = Result<(), String>>) -> Result<(), String> {
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())?
+        .block_on(work)
 }
 
 /// 묶음의 갈래는 든 파일로 안다

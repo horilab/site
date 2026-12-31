@@ -11,7 +11,7 @@ export const SIZE = { width: 1200, height: 700 };
 export const PICTURE = { x: 400, y: 90, width: 750, height: 480 };
 export const TITLE = `document.querySelector("h1")?.textContent`;
 
-const GUIDE = `${guide.robot}/${guide.guide}`;
+export const GUIDE = `${guide.robot}/${guide.guide}`;
 export const steps = guide.chapters.flatMap((chapter) => chapter.steps);
 /** 단계 넷: 묶음 넣기, 누르고 견주기, 조이기, 뒤집어 선 잇기 */
 export const [servo, lid, screw, lead] = steps as [Step, Step, Step, Step];

@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT step AS \"step!\", body AS \"body!\", at AS \"at!\" FROM (\n                 SELECT DISTINCT ON (step) id, step, body, at FROM note_log\n                 WHERE guide = $1 ORDER BY step, at DESC, id DESC\n               ) AS last WHERE body <> '' ORDER BY at, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "step!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "note_log",
+            "name": "step"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "body!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "note_log",
+            "name": "body"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "note_log",
+            "name": "at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": ["Text"]
+    },
+    "nullable": [false, false, false]
+  },
+  "hash": "64201065b57dbde1ce16a9ce8e2e37145ec41e86aa58e4590a05b833ea5e44a1"
+}

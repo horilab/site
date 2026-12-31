@@ -8,4 +8,7 @@ fixtures/
 web/src/contract/
 # 글은 손으로 줄을 맞춘다
 *.md
-gate/
+# 줄을 맞추는 법이 따로 있다 (YAML, Caddyfile)
+nas/
+# sqlx가 적는다
+server/.sqlx/

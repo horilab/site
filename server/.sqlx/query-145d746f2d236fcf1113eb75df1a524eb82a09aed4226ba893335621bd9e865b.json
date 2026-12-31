@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO ask_log (guide, step, question, answer, verdict, photos)\n             VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "ask_log",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": ["Text", "Text", "Text", "Text", "Text", "Int8Array"]
+    },
+    "nullable": [false]
+  },
+  "hash": "145d746f2d236fcf1113eb75df1a524eb82a09aed4226ba893335621bd9e865b"
+}

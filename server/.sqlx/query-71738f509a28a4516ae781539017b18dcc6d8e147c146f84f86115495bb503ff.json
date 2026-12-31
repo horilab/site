@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO note_log (key, guide, step, body, at) VALUES ($1, $2, $3, $4, $5)\n             ON CONFLICT (key) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": ["Text", "Text", "Text", "Text", "Timestamptz"]
+    },
+    "nullable": []
+  },
+  "hash": "71738f509a28a4516ae781539017b18dcc6d8e147c146f84f86115495bb503ff"
+}

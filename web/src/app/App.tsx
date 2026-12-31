@@ -2,13 +2,15 @@
 
 import { Route, Switch } from "wouter";
 
-import type { Index } from "../contract/index";
+import { useIndex } from "../data/bundle";
 import { Guide } from "../guide/Guide";
 import { Home } from "../home/Home";
 import { GUIDE, HOME } from "../ui/address";
 import { Missing } from "../ui/Missing";
 
-export function App({ index }: { index: Index }) {
+export function App() {
+  // 표를 받은 뒤에 띄운다 (main)
+  const index = useIndex(({ index }) => index)!;
   return (
     <Switch>
       <Route path={HOME}>

@@ -34,6 +34,14 @@
         }
       ]
     },
+    "photo": {
+      "description": "`POST /api/photo`의 답. 보내는 것은 사진 파일 그대로다",
+      "allOf": [
+        {
+          "$ref": "#/definitions/PhotoKept"
+        }
+      ]
+    },
     "event": {
       "description": "`GET /api/events`가 보내는 것",
       "allOf": [
@@ -49,6 +57,14 @@
           "$ref": "#/definitions/Health"
         }
       ]
+    },
+    "refusal": {
+      "description": "받지 않았을 때(4xx)와 지금 할 수 없을 때(5xx)의 답",
+      "allOf": [
+        {
+          "$ref": "#/definitions/Refusal"
+        }
+      ]
     }
   },
   "required": [
@@ -56,8 +72,10 @@
     "done",
     "here",
     "note",
+    "photo",
     "event",
-    "health"
+    "health",
+    "refusal"
   ],
   "description": "문마다 오가는 것. 정의 파일의 뿌리이고, 이 꼴 자체를 주고받지는 않는다",
   "title": "Api",
@@ -376,6 +394,21 @@
       ],
       "description": "메모를 적는다. 빈 글은 지운 것이고, 앞에 적은 글은 기록에 남는다"
     },
+    "PhotoKept": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer",
+          "format": "int64",
+          "description": "물음과 답에 붙일 번호. 같은 사진이면 같은 번호다"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "description": "받아 둔 사진 하나"
+    },
     "Event": {
       "oneOf": [
         {
@@ -415,7 +448,7 @@
           "description": "묶음의 지금 판이 바뀌었다. 열려 있는 가이드는 저절로 갈아 끼우지 않고 알리기만 한다"
         }
       ],
-      "description": "바뀐 것을 열려 있는 화면에 바로 알린다. 끊겼다 붙으면 `state`부터 다시 온다"
+      "description": "바뀐 것을 열려 있는 화면에 바로 알린다. 붙으면 적힌 것이 있는 가이드마다 `state`가 먼저 오고, 끊겼다 붙어도 그렇다"
     },
     "Health": {
       "type": "object",
@@ -440,6 +473,19 @@
         "bundles"
       ],
       "description": "서버가 괜찮은가"
+    },
+    "Refusal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "why"
+      ],
+      "description": "왜 안 되나"
     }
   }
 }

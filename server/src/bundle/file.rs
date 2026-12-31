@@ -19,22 +19,24 @@ pub fn print(folder: &Path) -> io::Result<String> {
         let entry = entry?;
         if entry.file_type()?.is_file() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            lines.insert(name, hex(&Sha256::digest(fs::read(entry.path())?)));
+            lines.insert(name, sum(&fs::read(entry.path())?));
         }
     }
     let text: String = lines
         .iter()
         .map(|(name, sum)| format!("{sum}  {name}\n"))
         .collect();
-    let mut print = hex(&Sha256::digest(text.as_bytes()));
+    let mut print = sum(text.as_bytes());
     print.truncate(PRINT_LENGTH);
     Ok(print)
 }
 
 pub const PRINT_LENGTH: usize = 16;
 
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+/// 내용의 지문 (sha256, 16진수 예순네 자리)
+pub fn sum(bytes: &[u8]) -> String {
+    let sum = Sha256::digest(bytes);
+    sum.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// 파일 하나를 읽는다. limit [바이트]보다 크면 읽지 않는다

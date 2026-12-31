@@ -5,6 +5,8 @@ import { useParams } from "wouter";
 
 import type { Index } from "../contract/index";
 import { type GuideBundle, loadGuide } from "../data/bundle";
+import { catchUp } from "../data/link";
+import { guideKey } from "../data/progress";
 import { Missing } from "../ui/Missing";
 import { Assembly } from "./Assembly";
 
@@ -32,8 +34,8 @@ function Opening({ robot, id, print, step }: OpeningProps) {
   const [error, setError] = useState<unknown>(null);
   useEffect(() => {
     let left = false;
-    loadGuide(robot, id, print).then(
-      (got) => left || setBundle(got),
+    Promise.all([loadGuide(robot, id, print), catchUp(guideKey(robot, id))]).then(
+      ([got]) => left || setBundle(got),
       (why: unknown) => left || setError(why),
     );
     return () => {

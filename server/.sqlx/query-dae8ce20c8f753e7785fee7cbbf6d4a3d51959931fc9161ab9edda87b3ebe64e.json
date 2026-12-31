@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM ask_log\n             WHERE guide = $1 AND step = $2 AND question = $3 AND answer = $4 AND at > $5\n             ORDER BY id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "ask_log",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": ["Text", "Text", "Text", "Text", "Timestamptz"]
+    },
+    "nullable": [false]
+  },
+  "hash": "dae8ce20c8f753e7785fee7cbbf6d4a3d51959931fc9161ab9edda87b3ebe64e"
+}

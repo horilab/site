@@ -204,17 +204,39 @@ describe("나머지 경계 (구조 검사)", () => {
     }
   });
 
+  it.each([
+    ["규칙에서 웹", "server/src/work.rs", "use axum::Json;", /work.*모른다/],
+    ["규칙에서 MCP", "server/src/work/find.rs", "use rmcp::model::Tool;", /work.*모른다/],
+    ["묶음에서 웹", "server/src/bundle/shelf.rs", "fn go(a: axum::Router) {}", /bundle.*모른다/],
+    ["알리기에서 웹", "server/src/live.rs", "use axum::response::sse::Sse;", /live.*모른다/],
+    ["화면의 문에서 저장", "server/src/api.rs", "use crate::store::Store;", /문은 work를/],
+    ["Claude의 문에서 저장", "server/src/mcp/told.rs", "fn go(a: &Store) {}", /문은 work를/],
+    ["화면의 문에서 MCP", "server/src/api.rs", "use rmcp::ServerHandler;", /mcp에서만/],
+    ["Claude의 문에서 화면의 문", "server/src/mcp.rs", "use crate::api::door;", /서로 부르지/],
+  ])("서버의 칸을 넘으면 막힌다: %s", (_, path, wrong, why) => {
+    const files = {
+      "server/src/work.rs": "//! 웹(axum)과 rmcp를 모른다\nuse crate::store::Store;\n",
+      "server/src/api.rs":
+        "//! 저장(store)은 work를 거친다\nuse axum::Json;\nuse crate::work::Work;\n",
+      "server/src/mcp.rs": "use rmcp::ServerHandler;\nuse crate::work::Work;\n",
+    };
+    expect(structure(repo(files))).toEqual([]);
+    const found = structure(repo({ ...files, [path]: `//! 어긴 파일\n${wrong}\n` }));
+    expect(found).toEqual([expect.stringMatching(why)]);
+    expect(found[0]).toContain(`${path}:2 `);
+  });
+
   it("DB의 문을 열면 막힌다", () => {
     const compose = (ports: string) =>
       `services:\n  gate:\n    image: nginx:1\n    ports: ["8443:8443"]\n  db:\n    image: postgres:18\n${ports}`;
-    expect(structure(repo({ "gate/compose.yaml": compose("") }))).toEqual([]);
+    expect(structure(repo({ "nas/compose.yaml": compose("") }))).toEqual([]);
     for (const wrong of [
       `    ports: ["5432:5432"]\n`,
       `    ports:\n      - target: 5432\n`,
       `    network_mode: host\n`,
     ]) {
-      const found = structure(repo({ "gate/compose.yaml": compose(wrong) }));
-      expect(found).toEqual([expect.stringMatching(/^gate\/compose\.yaml .*db.*정문/)]);
+      const found = structure(repo({ "nas/compose.yaml": compose(wrong) }));
+      expect(found).toEqual([expect.stringMatching(/^nas\/compose\.yaml .*db.*정문/)]);
     }
   });
 
@@ -233,11 +255,11 @@ describe("나머지 경계 (구조 검사)", () => {
     const files = {
       "docs/a.md": "이 PC(127.0.0.1)에서만\n",
       "docs/b.md": `NAS는 ${["192", "168", "0", "9"].join(".")}이다\n`,
-      "gate/c.md": `기기 ${["aa", "bb", "cc", "00", "11", "22"].join(":")}\n`,
+      "nas/c.md": `기기 ${["aa", "bb", "cc", "00", "11", "22"].join(":")}\n`,
     };
     expect(structure(repo(files))).toEqual([
       expect.stringMatching(/^docs\/b\.md:1 .*주소/),
-      expect.stringMatching(/^gate\/c\.md:1 .*기기 번호/),
+      expect.stringMatching(/^nas\/c\.md:1 .*기기 번호/),
     ]);
   });
 

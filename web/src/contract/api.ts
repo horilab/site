@@ -24,7 +24,7 @@ export type DoneKind =
       kind: "restart";
     };
 /**
- * 바뀐 것을 열려 있는 화면에 바로 알린다. 끊겼다 붙으면 `state`부터 다시 온다
+ * 바뀐 것을 열려 있는 화면에 바로 알린다. 붙으면 적힌 것이 있는 가이드마다 `state`가 먼저 오고, 끊겼다 붙어도 그렇다
  */
 export type Event =
   | {
@@ -57,6 +57,10 @@ export interface Api {
    */
   note: NoteChange;
   /**
+   * `POST /api/photo`의 답. 보내는 것은 사진 파일 그대로다
+   */
+  photo: PhotoKept;
+  /**
    * `GET /api/events`가 보내는 것
    */
   event: Event;
@@ -64,6 +68,10 @@ export interface Api {
    * `GET /api/health`의 답
    */
   health: Health;
+  /**
+   * 받지 않았을 때(4xx)와 지금 할 수 없을 때(5xx)의 답
+   */
+  refusal: Refusal;
 }
 /**
  * 가이드 하나에 적힌 것 전부
@@ -191,6 +199,15 @@ export interface NoteChange {
   at: string;
 }
 /**
+ * 받아 둔 사진 하나
+ */
+export interface PhotoKept {
+  /**
+   * 물음과 답에 붙일 번호. 같은 사진이면 같은 번호다
+   */
+  id: number;
+}
+/**
  * 서버가 괜찮은가
  */
 export interface Health {
@@ -206,4 +223,10 @@ export interface Health {
    * 묶음을 읽을 수 있는가
    */
   bundles: boolean;
+}
+/**
+ * 왜 안 되나
+ */
+export interface Refusal {
+  why: string;
 }

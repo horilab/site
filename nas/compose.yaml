@@ -1,0 +1,92 @@
+# NAS에서 도는 것 전부 (docs/decisions/0001-site-build.md의 1과 9). 이 폴더가 그대로 NAS의 /volume1/docker/horilab-site/가 된다.
+# - 밖에 문을 여는 것은 정문(gate) 하나다 (구조 검사). DB는 서버와 백업만 닿는 안쪽 그물에 있다.
+# - 도메인, 주소, 비밀번호, 폴더 자리는 같은 폴더의 .env에만 둔다 (레포에 넣지 않는다, horibot 0052의 9). 꼴은 .env.example.
+# - 이미지의 판을 올릴 때는 올린 때를 보고(일주일 규칙) 지문(@sha256)까지 바꾼다.
+name: horilab-site
+
+x-every: &every
+  restart: unless-stopped
+  # NAS의 기본 기록 방식은 끝없이 쌓인다
+  logging:
+    driver: json-file
+    options:
+      max-size: 5m
+      max-file: "3"
+
+services:
+  gate:
+    <<: *every
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    command: sh /etc/caddy/run.sh
+    ports:
+      - "${GATE_PORT:?}:8443"
+    environment:
+      HOME_DOMAIN: ${HOME_DOMAIN:?}
+      HOME_PC: ${HOME_PC:?}
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      # 파일이 아니라 폴더를 건다: 갱신은 파일을 새것으로 갈아 끼우는데, 파일을 걸면 옛것을 계속 본다
+      - ${CERT_DIR:?}:/certs:ro
+      - ${SHARE:?}/web:/srv/web:ro
+      - ${SHARE:?}/bundles:/srv/bundles:ro
+    networks: [front]
+    mem_limit: 128m
+
+  server:
+    <<: *every
+    build: ./server
+    image: horilab-site-server
+    user: ${SHARE_USER:?}
+    environment:
+      DATABASE_URL: postgres://site:${DB_PASSWORD:?}@db/site
+      SITE_HOSTS: site.${HOME_DOMAIN:?}
+      SITE_URL: https://site.${HOME_DOMAIN:?}:${GATE_PORT:?}
+    volumes:
+      - ${SHARE:?}/bundles:/bundles:ro
+      - ${SHARE:?}/stills:/stills:ro
+      - ${SHARE:?}/photos:/photos
+    networks: [front, back]
+    mem_limit: 64m
+    memswap_limit: 64m
+    read_only: true
+    cap_drop: [ALL]
+
+  db:
+    <<: *every
+    # 학습 파이프라인과 같은 이미지다. 자료는 따로다
+    image: &postgres postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    environment:
+      POSTGRES_USER: site
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      # PostgreSQL은 자료 폴더의 권한을 엄격히 보므로 시놀로지 공유 폴더(ACL) 대신 Docker 볼륨에 둔다
+      - db:/var/lib/postgresql
+    networks: [back]
+    mem_limit: 256m
+    memswap_limit: 256m
+    stop_grace_period: 1m
+
+  backup:
+    <<: *every
+    image: *postgres
+    entrypoint: sh /backup.sh
+    user: ${SHARE_USER:?}
+    environment:
+      PGHOST: db
+      PGUSER: site
+      PGPASSWORD: ${DB_PASSWORD:?}
+      TZ: Asia/Seoul
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ${SHARE:?}/db:/dumps
+    networks: [back]
+    mem_limit: 64m
+    cap_drop: [ALL]
+
+networks:
+  front:
+  back:
+    internal: true
+
+volumes:
+  db:

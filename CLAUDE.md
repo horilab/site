@@ -26,8 +26,12 @@ site: GitHub 조직 horilab의 내부 페이지(메인, 조립 가이드, 전체
 - 커밋 전 검사. 문서만 바꿨으면 돌리지 않는다. 돌린 것은 모두 통과해야 커밋한다
   - Rust(`server/`, `Cargo.*`, `schema/`, `fixtures/`)를 바꿨으면: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
   - 화면이나 도구를 바꿨으면: `corepack pnpm format:check`, `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm test`
+  - 서버와 정문의 시험은 Docker가 떠 있어야 한다: 빈 PostgreSQL 하나(`site-test-db`, 30분 뒤 스스로 끝난다)와 정문을 진짜로 띄운다
+- NAS에 올리기 전에: `corepack pnpm rehearse` (3분쯤). `nas/`를 이 PC에 똑같이 띄워 쓰고, 끄고, 백업에서 되살려 본다
+- 서버의 SQL이나 표를 고친 뒤: `corepack pnpm queries` (빌드가 견줄 것을 `server/.sqlx/`에 다시 뽑는다)
 - 정의 파일과 화면 타입 다시 뽑기: `corepack pnpm types`
 - 시험용 작은 묶음 다시 만들기: `corepack pnpm small`
 - 묶음 검사와 지문: `cargo run --release -- check <폴더> [--before <앞 판>]`, `cargo run --release -- print <폴더>`
-- 화면 띄우기: 고치면서 볼 때는 `corepack pnpm dev` (http://127.0.0.1:5180), 만든 화면을 볼 때는 `corepack pnpm build` 뒤 `corepack pnpm preview` (http://127.0.0.1:5181). 속도는 만든 화면으로 잰다. 묶음은 환경 변수 `SITE_BUNDLES`의 폴더에서 읽고, 없으면 `build/bundles`에서 읽는다
+- 화면 띄우기: 고치면서 볼 때는 `corepack pnpm dev` (http://127.0.0.1:5180), 만든 화면을 볼 때는 `corepack pnpm build` 뒤 `corepack pnpm preview` (http://127.0.0.1:5181). 속도는 만든 화면으로 잰다. 묶음은 환경 변수 `SITE_BUNDLES`의 폴더에서 읽고, 없으면 `build/bundles`에서 읽는다. 저장 서버에 이으려면 `SITE_SERVER`에 주소를 적는다. 없으면 꺼진 때의 모습이다
+- 단계마다 정지 그림 찍기: `node tools/src/stills.ts <선반> <로봇>/<가이드> <나갈 폴더>` (Claude가 폰 사진과 견주는 그림이다)
 - 화면의 시험은 셈만 보는 것(`web/test`)과 진짜 크롬으로 보는 것(`web/e2e`)이 있고 `corepack pnpm test`가 둘 다 돌린다. 크롬은 PC에 깔린 것을 창 없이 쓴다 (다른 자리에 있으면 환경 변수 `CHROME`)

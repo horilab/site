@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO here (guide, step, at) VALUES ($1, $2, $3)\n             ON CONFLICT (guide) DO UPDATE SET step = EXCLUDED.step, at = EXCLUDED.at\n             WHERE here.at < EXCLUDED.at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": ["Text", "Text", "Timestamptz"]
+    },
+    "nullable": []
+  },
+  "hash": "e25eeae1e2c651b0d99c95b66cd84f666a8d44ca351ed08ecf3e975f8b3c332f"
+}

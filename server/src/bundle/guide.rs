@@ -18,12 +18,16 @@ pub const GUIDE_LIMIT: u64 = 1 << 20;
 /// `parts.glb`가 넘으면 안 되는 크기 [바이트]. 부품 366개가 2.1 MB다
 pub const PARTS_LIMIT: u64 = 6 << 20;
 
+/// 장과 단계를 읽는다. 올릴 때 이미 검사한 것이라 꼴만 본다
+pub fn load(folder: &Path) -> Result<Guide, Fault> {
+    let data = read(folder, GUIDE_FILE, GUIDE_LIMIT)?;
+    numbered(GUIDE_FILE, &data, GUIDE_FORMAT)
+}
+
 /// 묶음을 읽고 검사한다. `before`를 주면 그 판에 있던 단계가 말없이 사라졌는지도 본다.
 pub fn check(folder: &Path, before: Option<&Guide>) -> Result<Guide, Vec<Fault>> {
     let mut faults = Vec::new();
-    let guide = read(folder, GUIDE_FILE, GUIDE_LIMIT)
-        .and_then(|data| numbered::<Guide>(GUIDE_FILE, &data, GUIDE_FORMAT))
-        .map_err(|fault| faults.push(fault));
+    let guide = load(folder).map_err(|fault| faults.push(fault));
     let shapes = read(folder, PARTS_FILE, PARTS_LIMIT)
         .and_then(|data| shapes(PARTS_FILE, &data, &["POSITION", "COLOR_0"]))
         .map_err(|fault| faults.push(fault));

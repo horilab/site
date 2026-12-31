@@ -36,13 +36,34 @@ const HOME_IP = new RegExp(
 );
 const MAC = /(?<![0-9a-f:])([0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![0-9a-f:])/i;
 
+/** 서버의 칸 하나 (파일이나 폴더) */
+const inside = (names: string) => new RegExp(`^server/src/(${names})(\\.rs|/)`);
+const COMMENT = /\/\/.*$/;
+
 const RULES: Rule[] = [
   eachLine(
     /^server\/src\/(?!store(\.rs|\/)).*\.rs$/,
     SQL,
     "SQL은 server/src/store에만 쓴다",
-    /\/\/.*$/,
+    COMMENT,
   ),
+  ...["types", "bundle", "work", "live", "photo", "store"].map((name) =>
+    eachLine(
+      inside(name),
+      /\b(axum|rmcp)\b/,
+      `${name}은 웹과 MCP를 모른다: 문(api, mcp)에서 받아 work를 부른다`,
+      COMMENT,
+    ),
+  ),
+  eachLine(
+    inside("api|mcp|who"),
+    /\b(store|Store)\b/,
+    "문은 work를 부른다: 저장을 바로 부르지 않는다",
+    COMMENT,
+  ),
+  eachLine(inside("api|who"), /\brmcp\b/, "MCP는 mcp에서만 쓴다", COMMENT),
+  eachLine(inside("mcp"), /\bapi\b/, "문끼리 서로 부르지 않는다: 같은 일은 work에 둔다", COMMENT),
+  eachLine(inside("api"), /\bmcp\b/, "문끼리 서로 부르지 않는다: 같은 일은 work에 둔다", COMMENT),
   eachLine(/^web\/.*\.(html|css)$/, OUTSIDE, "바깥 주소를 부르지 않는다: 우리 파일로 둔다"),
   eachLine(/./, HOME_IP, "집의 주소를 공개 레포에 적지 않는다 (horibot 0052의 9)"),
   eachLine(/./, MAC, "기기 번호(MAC)를 공개 레포에 적지 않는다 (horibot 0052의 9)"),

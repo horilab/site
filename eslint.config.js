@@ -86,11 +86,12 @@ const SCREEN = ["window", "document", "navigator", "location", "history", "reque
 
 const EVERYWHERE = [
   {
-    selector: "Literal[value=/(^|[^:\\w])(https?:|wss?:)?\\u002F\\u002F\\w/]",
+    selector: "Literal[value=/(^|[^:\\w])(https?:|wss?:)?\\u002F\\u002F(?!127\\.|localhost)\\w/]",
     message: "바깥 주소를 부르지 않는다: 글꼴도 꾸러미도 우리 파일로 둔다",
   },
   {
-    selector: "TemplateElement[value.raw=/(^|[^:\\w])(https?:|wss?:)?\\u002F\\u002F\\w/]",
+    selector:
+      "TemplateElement[value.raw=/(^|[^:\\w])(https?:|wss?:)?\\u002F\\u002F(?!127\\.|localhost)\\w/]",
     message: "바깥 주소를 부르지 않는다: 글꼴도 꾸러미도 우리 파일로 둔다",
   },
   {
@@ -164,7 +165,7 @@ function ownDependencies(place) {
 }
 
 export default defineConfig(
-  { ignores: ["**/node_modules/", "**/dist/", "target/", "web/src/contract/"] },
+  { ignores: ["**/node_modules/", "**/dist/", "build/", "target/", "web/src/contract/"] },
   js.configs.recommended,
   tseslint.configs.recommended,
   importX.flatConfigs.recommended,

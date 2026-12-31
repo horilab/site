@@ -2,15 +2,15 @@
 
 horilab의 내부 페이지와 그것을 내는 NAS 웹서버의 레포다. 페이지는 셋이다: 메인, 로봇마다의 조립 가이드, 전체 지도. 집 랜과 Tailscale로만 연다. 문서는 한국어로 쓴다.
 
-지금: 메인까지 만들었고 조립 가이드를 만드는 중이다 ([docs/status.md](docs/status.md)).
+어디까지 했는지는 [docs/status.md](docs/status.md)에 있다.
 
 | 폴더 | 있는 것 |
 |---|---|
-| [gate/](gate/README.md) | NAS의 정문(nginx). 집 안 이름(`*.home.<도메인>`)의 HTTPS를 받아 이름마다 넘기거나 낸다 |
-| `server/` | Rust 서버: 묶음(3D와 단계)의 꼴과 검사. 저장과 화면·Claude의 문은 3단계에 더한다 |
+| [nas/](nas/README.md) | NAS에서 도는 것 전부의 compose: 정문(Caddy), 저장 서버, PostgreSQL, 백업. 올리고 되살리는 법 |
+| `server/` | Rust 서버: 묶음(3D와 단계)의 꼴과 검사, 저장, 화면의 문(`/api`)과 Claude의 문(`/mcp`) |
 | `web/` | 화면 (React, three.js) |
 | `schema/` | 서버 타입에서 뽑은 묶음과 API의 꼴 |
-| `tools/` | 구조 검사, 타입 뽑기, 시험용 묶음 만들기, 창 없는 크롬 몰기 |
+| `tools/` | 구조 검사, 타입 뽑기, 단계마다 정지 그림 찍기, 올리기, 창 없는 크롬 몰기, NAS의 짜임을 이 PC에 띄워 보기 |
 | `fixtures/` | 시험용 작은 묶음 (상자 다섯, 단계 넷) |
 
 문서
