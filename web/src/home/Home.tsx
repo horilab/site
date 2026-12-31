@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 
 import type { Index } from "../contract/index";
+import { designOf } from "../data/design";
 import { guideKey, useProgress, whereIn } from "../data/progress";
 import { chooseTheme, useTheme } from "../data/theme";
 import { guideAt, MAP } from "../ui/address";
@@ -11,7 +12,7 @@ import { Header } from "../ui/Header";
 import { useSteps } from "../ui/steps";
 import { useChosen } from "./chosen";
 import { type Item, itemsOf, latestOf } from "./logic/items";
-import { type Act, day, designOf, wordsOf } from "./logic/words";
+import { type Act, day, wordsOf } from "./logic/words";
 import { Showcase } from "./Showcase";
 
 export function Home({ index }: { index: Index }) {
@@ -31,7 +32,7 @@ export function Home({ index }: { index: Index }) {
   const kept = keptOf(item);
   const went = item.guide && kept?.here ? whereIn(item.guide.steps, kept) : null;
   const { act, count, done } = wordsOf(item, went, !!index.map);
-  const design = item.guide && designOf(item.guide, kept?.seen ?? null);
+  const design = item.guide && designOf(item.guide, kept?.seen ?? "");
 
   return (
     <main className="relative isolate h-dvh overflow-hidden px-(--pad) [--low:calc(clamp(30px,4.4vw,64px)+env(safe-area-inset-bottom))] [--name:min(6.1vw,10.6dvh)] [--pad:clamp(22px,3.6vw,60px)] tall:flex tall:flex-col tall:[--low:calc(30px+env(safe-area-inset-bottom))] tall:[--name:min(11.4vw,5.6dvh)]">
@@ -74,6 +75,9 @@ export function Home({ index }: { index: Index }) {
               {design.text}
               {design.at && ` · ${day(design.at)}`}
             </span>
+          )}
+          {!!went?.again && (
+            <span className="block font-[550] text-accent">다시 볼 단계 {went.again}</span>
           )}
         </div>
       </div>

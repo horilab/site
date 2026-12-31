@@ -1,7 +1,7 @@
 // 진짜 저장 서버를 새 데이터베이스와 빈 폴더로 띄운다. 끄고 켜도 적힌 것은 그대로다.
 
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -14,24 +14,24 @@ const SITE = join(ROOT, "target/debug", process.platform === "win32" ? "site.exe
 
 export class Server {
   readonly url: string;
-  /** 묶음의 선반 */
-  readonly shelf: string;
   readonly #folder = mkdtempSync(join(tmpdir(), "site-server-"));
+  /** 묶음의 선반. 시험용 작은 것을 베낀 것이라 시험이 새 판을 놓을 수 있다 */
+  readonly shelf = join(this.#folder, "bundles");
   readonly #database: string;
   readonly #port: number;
   #address = "";
   #running: ChildProcess | null = null;
 
-  private constructor(port: number, shelf: string) {
+  private constructor(port: number) {
     this.#port = port;
     this.url = `http://127.0.0.1:${port}`;
-    this.shelf = shelf;
     this.#database = `e2e-${process.pid}-${Date.now()}`;
   }
 
-  static async open(shelf = join(ROOT, "fixtures/small")): Promise<Server> {
+  static async open(): Promise<Server> {
     execFileSync("cargo", ["build", "-q", "--bin", "site"], { cwd: ROOT, stdio: "inherit" });
-    const server = new Server(await freePort(), shelf);
+    const server = new Server(await freePort());
+    cpSync(join(ROOT, "fixtures/small"), server.shelf, { recursive: true });
     for (const name of ["stills", "photos"]) mkdirSync(join(server.#folder, name));
     server.#address = await freshDatabase(server.#database);
     await server.start();

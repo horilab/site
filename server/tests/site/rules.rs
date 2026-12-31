@@ -4,7 +4,7 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 use site_server::types::Verdict;
 
-use crate::doors::{DOORS, GUIDE, STEPS, Site, key, line, minute};
+use crate::doors::{DOORS, GUIDE, STEPS, Site, copy, key, line, minute, small};
 
 /// 시험용 가이드의 단계 지문
 const PRINT: &str = "0000000000000002";
@@ -211,19 +211,57 @@ async fn claude_reads_the_step_as_the_screen_shows_it() {
         assert!(told.contains("이것이 아니라 아래 2 / 2"), "{told}");
         assert!(told.contains("아직 찍지 않았다"), "{told}");
     }
-    // 완료한 뒤 하는 일이 달라졌다
+    // 완료한 뒤 설계가 바뀐 단계는 다시 볼 것이고, 한 것으로 세지 않는다
     let first = site.told(STEPS[0]).await;
-    assert!(first.contains("하는 일이 달라졌다"), "{first}");
+    assert!(first.contains("다시 봐야 한다"), "{first}");
     let notes = site
         .tool("notes", json!({}))
         .await
         .expect("적어 둔 것")
         .text;
-    assert!(notes.contains("4단계 가운데 1단계 완료"), "{notes}");
+    assert!(notes.contains("4단계 가운데 0단계 완료"), "{notes}");
     assert_eq!(
-        line(&notes, "완료한 뒤 하는 일이 바뀐 단계: ").as_deref(),
+        line(&notes, "완료한 뒤 설계가 바뀌어 다시 볼 단계: ").as_deref(),
         Some("아래 1 / 2 (`servo-into-base`)")
     );
+    // 설계와 같으면 그 말은 하지 않는다
+    assert!(!now.text.contains("설계"), "{}", now.text);
+    assert_eq!(
+        line(&notes, "이 판의 설계가 바뀐 때: ").as_deref(),
+        Some("12월 31일 05:51")
+    );
+}
+
+#[tokio::test]
+async fn claude_hears_that_the_design_moved_on() {
+    let shelf = tempfile::tempdir().expect("임시 폴더");
+    copy(&small(), shelf.path());
+    let path = shelf.path().join("index.json");
+    let mut index: Value =
+        serde_json::from_slice(&std::fs::read(&path).expect("표")).expect("표의 꼴");
+    let mut told = async |state: Value, remarks: Value| {
+        let guide = &mut index["robots"][0]["guides"][0];
+        guide["state"] = state;
+        guide["remarks"] = remarks;
+        std::fs::write(&path, index.to_string()).expect("쓰기");
+        let site = Site::with_shelf(shelf.path().to_owned()).await;
+        site.here(STEPS[0], &minute(1)).await;
+        let mut said = Vec::new();
+        for tool in ["now", "notes"] {
+            said.push(site.tool(tool, json!({})).await.expect("도구").text);
+        }
+        said
+    };
+    for text in told(json!({ "kind": "making" }), json!([])).await {
+        assert!(text.contains("새 판을 만드는 중이다"), "{text}");
+        assert!(!text.contains("손볼 것"), "{text}");
+    }
+    let differs = json!({ "kind": "differs", "reason": "차례에 없는 부품: 새 고리" });
+    let said = told(differs, json!(["글이 없는 단계: 받침-7"])).await;
+    for text in &said {
+        assert!(text.contains("까닭: 차례에 없는 부품: 새 고리"), "{text}");
+    }
+    assert!(said[1].contains("- 글이 없는 단계: 받침-7"), "{}", said[1]);
 }
 
 #[tokio::test]

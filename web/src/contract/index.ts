@@ -13,7 +13,7 @@ export type DesignState =
   | {
       kind: "differs";
       /**
-       * 막힌 까닭
+       * 무엇이 막혔거나 빠졌나
        */
       reason: string;
     };
@@ -90,6 +90,10 @@ export interface GuideEntry {
    * 설계와 견준 상태
    */
   state: DesignState;
+  /**
+   * 새 판을 만들며 저절로 정한 것과 눈에 띈 흠. 화면에는 보이지 않고, Claude가 읽고 설계나 글을 고친다
+   */
+  remarks?: string[];
 }
 /**
  * 단계 하나의 이름
@@ -103,4 +107,8 @@ export interface StepName {
    * 화면에 보이는 이름
    */
   title: string;
+  /**
+   * 그 단계의 지문. 완료한 때와 다르면 다시 볼 단계다
+   */
+  print: string;
 }

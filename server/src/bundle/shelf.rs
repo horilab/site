@@ -91,6 +91,7 @@ fn robot(shelf: &Path, id: String, wrong: &mut Vec<Wrong>) -> Option<(u32, Robot
             title: what.title,
             now: edition,
             state: DesignState::Same,
+            remarks: Vec::new(),
         })
         .collect();
     let robot = Robot {
@@ -106,6 +107,7 @@ fn name_of(step: &Step) -> StepName {
     StepName {
         id: step.id.clone(),
         title: step.title.clone(),
+        print: step.print.clone(),
     }
 }
 

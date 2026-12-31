@@ -1,0 +1,367 @@
+// 설계가 바뀌면 조립 가이드와 메인의 로봇이 저절로 따라간다.
+//
+//     node tools/src/follow.ts            한 번 본다. 바뀐 것이 없으면 바로 끝난다
+//     node tools/src/follow.ts install    2분마다 보게 건다. 코드를 올린 뒤에 다시 부르면 그것으로 바꾼다 (task.ts)
+//     node tools/src/follow.ts remove     그만 본다
+//
+// 늘 떠 있는 프로그램을 두지 않는다. 할 일이 있을 때만 남아서, 고치기를 멈출 때까지 기다렸다가 새 판을 만들고 올린다.
+//
+// 설계는 이 레포 밖에 있고, 묶음을 만드는 프로그램(SITE_DESIGN)도 그쪽 것이다. 부르는 법은 둘이다:
+//
+//     <프로그램> look                  설계마다의 지문. 표준 출력에 JSON 한 줄: [{"name": "<로봇>", "print": "<지문>"}]
+//     <프로그램> make <로봇> <빈 폴더>    <폴더>/<로봇>/<model이나 가이드>/에 묶음을, 끝에 <폴더>/made.json을 쓴다 (Made)
+//                                     끝나는 값: 0 만들었다 / 3 만드는 동안 설계가 또 바뀌었다 / 그 밖 못 만들었다
+//
+// 검사, 정지 그림, 올리기, 상태를 알리는 일은 모두 여기서 한다. 새 판은 옆에서 다 해 본 뒤에 선반에 놓으므로, 막히면 앞 판이
+// 그대로 남고 화면에는 "설계와 다름"이 뜬다.
+//
+// 자리는 레포 밖의 파일 ~/horilab-site.env에 둔다 (올리는 자리는 upload.ts):
+//     SITE_DESIGN=<프로그램과 인자>  SITE_HOME=<bundles/, stills/, follow.json이 놓이는 폴더>
+
+import { type ChildProcess, execFile, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:net";
+import { constants, homedir, setPriority, tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { promisify } from "node:util";
+
+import type { DesignState } from "../../web/src/contract/index.ts";
+import { nowIn, put, readIndex, same, site, writeIndex } from "./shelf.ts";
+import { stills } from "./stills.ts";
+import { bundles, settings } from "./upload.ts";
+
+/** 설계 하나 (로봇 하나). 하나가 깨져도 나머지는 간다 */
+interface Design {
+  name: string;
+  /** 설계 파일들의 내용에서 나온 지문 */
+  print: string;
+}
+
+/** 설계 프로그램이 새 판과 함께 적는 것 */
+interface Made {
+  /** 만들 때 읽은 설계의 지문 */
+  print: string;
+  /** 저절로 정한 것과 눈에 띈 흠 */
+  notes: string[];
+  /** 만들었지만 설계와 다른 점 (차례에 없는 부품 따위) */
+  differs?: string;
+}
+
+/** 마지막으로 해 본 것 */
+interface Kept {
+  print: string;
+  state: DesignState;
+  remarks: string[];
+  /** 못 만들었으면 언제 했나 [ms] */
+  failed?: number;
+}
+
+/** follow.json. 지우면 처음부터 다시 만든다 */
+interface Memory {
+  designs: Record<string, Kept>;
+  /** NAS에 올라가 있는 판 */
+  sent: string[];
+  /** NAS에 올라가 있는 표의 지문 */
+  told: string;
+}
+
+export interface Settings {
+  /** 설계 프로그램과 인자 */
+  program: string[];
+  /** bundles/, stills/, follow.json이 놓이는 폴더 */
+  home: string;
+  /** 고치기를 이만큼 멈추면 만든다. 만드는 동안에도 이만큼마다 또 바뀌었는지 본다 [ms] */
+  settle?: number;
+  /** 못 만든 것을 다시 해 보기까지 [ms]. 설계가 바뀌면 바로 한다 */
+  again?: number;
+  say?: (line: string) => void;
+}
+
+/** 만드는 데 이보다 오래 걸리면 멈춘 것이다 [ms] */
+const LONGEST = 40 * 60_000;
+/** 만드는 동안 설계가 또 바뀌었다 */
+const MOVED = 3;
+
+export class Follow {
+  readonly #program: string[];
+  readonly #home: string;
+  readonly #shelf: string;
+  readonly #settle: number;
+  readonly #again: number;
+  readonly #say: (line: string) => void;
+  readonly #memory: Memory;
+
+  constructor({
+    program,
+    home,
+    settle = 60_000,
+    again = 30 * 60_000,
+    say = console.log,
+  }: Settings) {
+    this.#program = program;
+    this.#home = home;
+    this.#shelf = join(home, "bundles");
+    this.#settle = settle;
+    this.#again = again;
+    this.#say = say;
+    const file = join(home, "follow.json");
+    this.#memory = existsSync(file)
+      ? (JSON.parse(readFileSync(file, "utf8")) as Memory)
+      : { designs: {}, sent: [], told: "" };
+  }
+
+  /** 바뀐 설계가 없어질 때까지 한다 */
+  async run(): Promise<void> {
+    let before = new Map<string, string>();
+    for (;;) {
+      const designs = await this.#look();
+      const moved = designs.filter(
+        ({ name, print }) => this.#memory.designs[name]?.print !== print,
+      );
+      await this.#tell(new Set(moved.map(({ name }) => name)));
+      const again = designs.filter(({ name }) => {
+        const { failed } = this.#memory.designs[name] ?? {};
+        return failed !== undefined && Date.now() - failed > this.#again;
+      });
+      const todo = [...moved, ...again];
+      if (!todo.length) return;
+      // 고치는 중일 수 있다: 한 번 더 볼 때까지 그대로인 것부터 만든다
+      const settled = todo.find(({ name, print }) => before.get(name) === print);
+      before = new Map(designs.map(({ name, print }) => [name, print]));
+      if (settled) await this.#make(settled);
+      else await sleep(this.#settle);
+    }
+  }
+
+  async #look(): Promise<Design[]> {
+    const [command, ...args] = this.#program;
+    const options = { windowsHide: true, env: { ...process.env, PYTHONUTF8: "1" } };
+    const { stdout } = await promisify(execFile)(command!, [...args, "look"], options);
+    return JSON.parse(stdout) as Design[];
+  }
+
+  /** 새 판을 만들어 선반에 놓고, 어떻게 됐는지 적는다 */
+  async #make(design: Design): Promise<void> {
+    const { name } = design;
+    const before = this.#memory.designs[name];
+    const out = mkdtempSync(join(tmpdir(), "site-follow-"));
+    this.#say(`${name}: 설계가 바뀌어 새 판을 만든다`);
+    try {
+      if (!(await this.#ran(design, out))) {
+        this.#say(`${name}: 만드는 동안 설계가 또 바뀌었다`);
+        return;
+      }
+      const { print, notes, differs } = JSON.parse(
+        readFileSync(join(out, "made.json"), "utf8"),
+      ) as Made;
+      rmSync(join(out, "made.json"));
+      const placed = await this.#place(out);
+      const state: DesignState = differs ? { kind: "differs", reason: differs } : { kind: "same" };
+      this.#memory.designs[name] = { print, state, remarks: notes };
+      const said = placed.length ? `새 판 ${placed.join(", ")}` : "보이는 것은 그대로다";
+      this.#say(`${name}: ${said}${differs ? ` (설계와 다름: ${differs})` : ""}`);
+    } catch (error) {
+      const reason = (error instanceof Error ? error.message : String(error)).slice(0, 600);
+      this.#say(`${name}: 만들지 못했다: ${reason}`);
+      // 만들다 새로 읽은 파일이 있으면 지문도 달라졌다
+      const now = (await this.#look()).find((one) => one.name === name)?.print ?? design.print;
+      this.#memory.designs[name] = {
+        ...{ print: now, state: { kind: "differs", reason }, remarks: before?.remarks ?? [] },
+        failed: Date.now(),
+      };
+    } finally {
+      this.#save();
+      rmSync(out, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
+  }
+
+  /** 설계 프로그램에 시킨다. 만드는 동안 설계가 또 바뀌면 그만두고 false를 준다 */
+  async #ran({ name, print }: Design, out: string): Promise<boolean> {
+    const [command, ...args] = this.#program;
+    const child = spawn(command!, [...args, "make", name, out], {
+      ...{ stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
+      env: { ...process.env, PYTHONUTF8: "1" },
+    });
+    let wrong = "";
+    let stopped: "moved" | "late" | null = null;
+    child.stdout.setEncoding("utf8").on("data", (text: string) => {
+      for (const line of text.split(/\r?\n/)) if (line.trim()) this.#say(`  ${line}`);
+    });
+    child.stderr.setEncoding("utf8").on("data", (text: string) => {
+      wrong = (wrong + text).slice(-20_000);
+    });
+    const watching = setInterval(() => {
+      void this.#look().then(
+        (designs) => {
+          const now = designs.find((one) => one.name === name)?.print;
+          // 다 만들고 끝나는 참이면 지문은 새로 적힌 것이다
+          if (now === print || existsSync(join(out, "made.json"))) return;
+          stopped ??= "moved";
+          kill(child);
+        },
+        () => undefined,
+      );
+    }, this.#settle);
+    const limit = setTimeout(() => {
+      stopped ??= "late";
+      kill(child);
+    }, LONGEST);
+    const code = await new Promise<number | null>((done, failed) => {
+      child.once("error", failed);
+      child.once("close", done);
+    }).finally(() => {
+      clearInterval(watching);
+      clearTimeout(limit);
+    });
+    if (stopped === "moved" || code === MOVED) return false;
+    if (stopped === "late") throw new Error("40분이 지나도 끝나지 않았다");
+    if (code === 0) return true;
+    const last = wrong.trim().split(/\r?\n/).at(-1);
+    this.#say(wrong.trim());
+    throw new Error(last || `설계 프로그램이 ${code}로 끝났다`);
+  }
+
+  /** 새로 만든 것을 옆의 작은 선반에서 검사하고 그려 본 뒤 진짜 선반에 놓는다. 바뀐 자리를 준다 */
+  async #place(out: string): Promise<string[]> {
+    const places = readdirSync(out).flatMap((robot) =>
+      readdirSync(join(out, robot)).map((name) => `${robot}/${name}`),
+    );
+    const fresh = places.filter((place) => {
+      const now = nowIn(this.#shelf, place);
+      return !now || !same(now, join(out, place));
+    });
+    if (!fresh.length) return [];
+    const prints = new Map<string, string>();
+    for (const place of places) {
+      const folder = join(out, place);
+      const now = place.endsWith("/model") ? null : nowIn(this.#shelf, place);
+      await site("check", folder, ...(now ? ["--before", now] : []));
+      const print = await site("print", folder);
+      prints.set(place, print);
+      renameSync(folder, `${folder}.new`);
+      mkdirSync(folder);
+      renameSync(`${folder}.new`, join(folder, print));
+    }
+    await site("index", out);
+    for (const place of fresh)
+      if (!place.endsWith("/model")) await stills(out, place, join(this.#home, "stills", place));
+    for (const place of fresh)
+      put(this.#shelf, place, join(out, place, prints.get(place)!), prints.get(place)!);
+    await site("index", this.#shelf);
+    for (const place of fresh) this.#forget(place);
+    return fresh;
+  }
+
+  /** 선반에서 치운 판의 정지 그림도 치운다 */
+  #forget(place: string): void {
+    const pictures = join(this.#home, "stills", place);
+    if (!existsSync(pictures)) return;
+    const kept = new Set(readdirSync(join(this.#shelf, place)));
+    for (const name of readdirSync(pictures))
+      if (!kept.has(name)) rmSync(join(pictures, name), { recursive: true, force: true });
+  }
+
+  /** 표에 상태를 얹고, NAS에 있는 것과 다르면 올린다 */
+  async #tell(making: ReadonlySet<string>): Promise<void> {
+    const path = join(this.#shelf, "index.json");
+    if (!existsSync(path)) return;
+    const index = readIndex(this.#shelf);
+    for (const robot of index.robots) {
+      const { state, remarks = [] } = this.#memory.designs[robot.id] ?? {};
+      for (const guide of robot.guides) {
+        guide.state = making.has(robot.id) ? { kind: "making" } : (state ?? { kind: "same" });
+        if (remarks.length) guide.remarks = remarks;
+        else delete guide.remarks;
+      }
+    }
+    writeIndex(this.#shelf, index);
+    const print = createHash("sha256").update(readFileSync(path)).digest("hex");
+    if (print === this.#memory.told) return;
+    const sent = new Set(this.#memory.sent);
+    try {
+      await bundles(this.#shelf, join(this.#home, "stills"), sent);
+      this.#memory.told = print;
+    } catch (error) {
+      // NAS가 꺼져 있으면 다음에 볼 때 다시 올린다
+      this.#say(`올리지 못했다: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      this.#memory.sent = [...sent].slice(-200);
+      this.#save();
+    }
+  }
+
+  #save(): void {
+    const file = join(this.#home, "follow.json");
+    writeFileSync(`${file}.new`, `${JSON.stringify(this.#memory, null, 2)}\n`);
+    renameSync(`${file}.new`, file);
+  }
+}
+
+/** 딸린 프로세스까지 모두 멈춘다 */
+function kill(child: ChildProcess): void {
+  if (process.platform === "win32")
+    execFile("taskkill", ["/T", "/F", "/PID", String(child.pid)], { windowsHide: true }, () => {
+      // 이미 끝났으면 멈출 것이 없다
+    });
+  else child.kill("SIGKILL");
+}
+
+/** 둘이 같이 돌지 않게 한다. 프로세스가 죽으면 저절로 풀린다 */
+export async function alone(name: string): Promise<boolean> {
+  const lock = createServer();
+  const taken = new Promise<boolean>((done) => {
+    lock.once("error", () => done(false));
+    lock.listen(`\\\\.\\pipe\\${name}`, () => done(true));
+  });
+  lock.unref();
+  return taken;
+}
+
+/** 화면이 없는 곳에서 도므로 하는 일을 파일에 남긴다. 커지면 앞의 것 하나만 둔다 */
+function logger(file: string): (line: string) => void {
+  if (existsSync(file) && statSync(file).size > 1 << 20) renameSync(file, `${file}.old`);
+  return (line) => {
+    const at = new Date().toLocaleString("sv");
+    console.log(line);
+    appendFileSync(file, `${at} ${line}\n`);
+  };
+}
+
+if (import.meta.main) {
+  const [what] = process.argv.slice(2);
+  if (what === "install" || what === "remove") {
+    const { install, remove } = await import("./task.ts");
+    await (what === "install" ? install() : remove());
+  } else if (what) {
+    throw new Error("쓰는 법: node tools/src/follow.ts [install | remove]");
+  } else if (await alone("horilab-site-follow")) {
+    settings();
+    const { SITE_DESIGN, SITE_HOME, LOCALAPPDATA = homedir() } = process.env;
+    if (!SITE_DESIGN || !SITE_HOME)
+      throw new Error("~/horilab-site.env에 SITE_DESIGN과 SITE_HOME을 적는다");
+    const folder = join(LOCALAPPDATA, "horilab");
+    mkdirSync(folder, { recursive: true });
+    const say = logger(join(folder, "site-follow.log"));
+    // PC를 쓰는 일에 자리를 내준다. 부르는 프로그램들도 이것을 물려받는다
+    setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
+    try {
+      await new Follow({ program: SITE_DESIGN.split(" "), home: SITE_HOME, say }).run();
+    } catch (error) {
+      say(`멈췄다: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+      process.exitCode = 1;
+    }
+  }
+}

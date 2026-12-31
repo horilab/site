@@ -119,6 +119,13 @@
               "$ref": "#/definitions/DesignState"
             }
           ]
+        },
+        "remarks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "새 판을 만들며 저절로 정한 것과 눈에 띈 흠. 화면에는 보이지 않고, Claude가 읽고 설계나 글을 고친다"
         }
       },
       "required": [
@@ -141,11 +148,16 @@
         "title": {
           "type": "string",
           "description": "화면에 보이는 이름"
+        },
+        "print": {
+          "type": "string",
+          "description": "그 단계의 지문. 완료한 때와 다르면 다시 볼 단계다"
         }
       },
       "required": [
         "id",
-        "title"
+        "title",
+        "print"
       ],
       "description": "단계 하나의 이름"
     },
@@ -189,14 +201,14 @@
             },
             "reason": {
               "type": "string",
-              "description": "막힌 까닭"
+              "description": "무엇이 막혔거나 빠졌나"
             }
           },
           "required": [
             "kind",
             "reason"
           ],
-          "description": "설계는 바뀌었는데 새 판이 검사를 지나지 못했다. 앞 판을 보이고 있다"
+          "description": "설계와 다르다: 새 판을 만들지 못해 앞 판을 보이고 있거나, 새 판에 빠진 것이 있다"
         }
       ],
       "description": "지금 판이 설계와 같은가"

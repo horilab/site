@@ -6,13 +6,14 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import type { DoneChange, DoneKind, GuideState, NoteChange } from "../contract/api";
+import type { Done, DoneChange, DoneKind, GuideState, NoteChange } from "../contract/api";
+import type { StepName } from "../contract/index";
 
 /** 서버에 보낼 것 하나. door는 그것을 받는 문(`POST /api/…`)이다 */
 export type Change = { door: "done"; sent: DoneChange } | { door: "note"; sent: NoteChange };
 
 export interface Kept extends GuideState {
-  /** 마지막으로 연 판의 지문 */
+  /** 마지막으로 연 판의 지문. 연 적이 없으면 비어 있다 */
   seen: string;
   /** 아직 보내지 못한 것, 먼저 한 것부터 */
   waiting: Change[];
@@ -103,22 +104,51 @@ export function applied(
   };
 }
 
-/** 이어 할 자리와 아직 안 한 단계의 수 */
+type Named = Pick<StepName, "id" | "print">;
+
+/** 이 판의 단계 가운데 한 것과 다시 볼 것 */
+export interface Went {
+  done: ReadonlySet<string>;
+  /** 완료한 뒤 설계가 바뀌어 하는 일이 달라진 단계. 한 것으로 세지 않는다 */
+  again: ReadonlySet<string>;
+}
+
+/** 완료한 때의 지문이 이 판의 것과 같아야 한 것이다 (서버의 work::changed와 같은 규칙) */
+export function wentOver(steps: readonly Named[], done: readonly Done[]): Went {
+  const prints = new Map(steps.map(({ id, print }) => [id, print]));
+  const known = done.filter(({ step }) => prints.has(step));
+  const [same, other] = [true, false].map(
+    (is) =>
+      new Set(
+        known.filter(({ step, print }) => (print === prints.get(step)) === is).map((x) => x.step),
+      ),
+  );
+  return { done: same!, again: other! };
+}
+
+/** 이어 할 자리와 남은 단계의 수 */
 export interface Where {
   /** 몇 번째 단계 (0부터) */
   at: number;
+  /** 아직 안 한 것과 다시 볼 것 */
   left: number;
+  /** 그 가운데 다시 볼 것 */
+  again: number;
 }
 
 /** 이어 할 자리는 보던 단계다. 그것이 이 판에서 없어졌으면 아직 안 한 첫 단계이고, 다 했으면 마지막 단계다 */
 export function whereIn(
-  steps: readonly { id: string }[],
+  steps: readonly Named[],
   { here, done }: Pick<GuideState, "here" | "done">,
 ): Where {
-  const did = new Set(done.map(({ step }) => step));
-  const left = steps.flatMap(({ id }, i) => (did.has(id) ? [] : [i]));
+  const went = wentOver(steps, done);
+  const left = steps.flatMap(({ id }, i) => (went.done.has(id) ? [] : [i]));
   const seen = here ? steps.findIndex(({ id }) => id === here.step) : 0;
-  return { at: seen >= 0 ? seen : (left[0] ?? steps.length - 1), left: left.length };
+  return {
+    at: seen >= 0 ? seen : (left[0] ?? steps.length - 1),
+    left: left.length,
+    again: went.again.size,
+  };
 }
 
 const now = () => new Date().toISOString();

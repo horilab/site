@@ -8,7 +8,17 @@ import { useStore } from "zustand";
 
 import type { GuideBundle } from "../data/bundle";
 import { useLink } from "../data/link";
-import { guideKey, look, mark, NOTHING, open, useProgress, whereIn, write } from "../data/progress";
+import {
+  guideKey,
+  look,
+  mark,
+  NOTHING,
+  open,
+  useProgress,
+  wentOver,
+  whereIn,
+  write,
+} from "../data/progress";
 import { useReading } from "../data/reading";
 import { chooseTheme, useTheme } from "../data/theme";
 import { guideAt } from "../ui/address";
@@ -21,7 +31,7 @@ import { Bench } from "./bench";
 import { Chapters } from "./Chapters";
 import { useKeys } from "./keys";
 import { Line } from "./Line";
-import { countDone, walkOf } from "./logic/walk";
+import { walkOf } from "./logic/walk";
 import { Memo } from "./Memo";
 import { Motion, Return } from "./Motion";
 import { Restart } from "./Restart";
@@ -39,15 +49,18 @@ interface AssemblyProps {
   print: string;
   /** 주소에 적힌 단계 */
   first: string | undefined;
+  /** 이 판이 지금 설계의 것이 아니면 그 말 */
+  children: ReactNode;
 }
 
-export function Assembly({ bundle: { guide, shapes }, print, first }: AssemblyProps) {
+export function Assembly({ bundle: { guide, shapes }, print, first, children }: AssemblyProps) {
   const { robot } = guide;
   const key = guideKey(robot, guide.guide);
   const walk = useMemo(() => walkOf(guide), [guide]);
   const [bench] = useState(() => new Bench(guide, walk, shapes));
   const kept = useProgress((all) => all[key]) ?? NOTHING;
-  const done = useMemo(() => new Set(kept.done.map(({ step }) => step)), [kept.done]);
+  const steps = useMemo(() => walk.stops.map(({ step }) => step), [walk]);
+  const went = useMemo(() => wentOver(steps, kept.done), [steps, kept.done]);
   const linked = useLink(({ on }) => on);
   const theme = useTheme();
   const reading = useReading(({ on }) => on);
@@ -57,13 +70,8 @@ export function Assembly({ bundle: { guide, shapes }, print, first }: AssemblyPr
 
   // 보는 단계와, 차례 화면이면 보고 있는 장
   const [at, setAt] = useState(() => {
-    const named = walk.stops.findIndex(({ step }) => step.id === first);
-    return named < 0
-      ? whereIn(
-          walk.stops.map(({ step }) => step),
-          kept,
-        ).at
-      : named;
+    const named = steps.findIndex(({ id }) => id === first);
+    return named < 0 ? whereIn(steps, kept).at : named;
   });
   const [section, setSection] = useState<number | null>(null);
   const { step, chapter } = walk.stops[at]!;
@@ -78,7 +86,7 @@ export function Assembly({ bundle: { guide, shapes }, print, first }: AssemblyPr
   };
   const finish = () => {
     clearTimeout(leaving.current);
-    if (done.has(step.id)) {
+    if (went.done.has(step.id)) {
       mark(key, { kind: "undone", step: step.id });
       return;
     }
@@ -127,7 +135,6 @@ export function Assembly({ bundle: { guide, shapes }, print, first }: AssemblyPr
       : { Escape: escape },
   );
 
-  const did = countDone(walk, done).reduce((sum, count) => sum + count, 0);
   const ask = kept.asks.findLast((one) => one.step === step.id);
   return (
     <main
@@ -159,14 +166,19 @@ export function Assembly({ bundle: { guide, shapes }, print, first }: AssemblyPr
               </Tool>
             </>
           ) : (
-            did > 0 && <Restart onRestart={() => mark(key, { kind: "restart" })} />
+            kept.done.length > 0 && <Restart onRestart={() => mark(key, { kind: "restart" })} />
           )}
         </Header>
       </div>
+      {children}
 
       {section === null ? (
         <>
-          <Words {...{ bench, walk, at, theme }} onChapter={() => setSection(chapter)}>
+          <Words
+            {...{ bench, walk, at, theme }}
+            again={went.again.has(step.id)}
+            onChapter={() => setSection(chapter)}
+          >
             {ask && !memo && <Answer key={ask.id} ask={ask} />}
           </Words>
           <div className="absolute bottom-(--low) left-(--pad) flex min-h-14.5 items-center gap-3 tall:right-(--pad) tall:min-h-14">
@@ -184,7 +196,7 @@ export function Assembly({ bundle: { guide, shapes }, print, first }: AssemblyPr
             </Go>
             <button
               type="button"
-              aria-pressed={done.has(step.id)}
+              aria-pressed={went.done.has(step.id)}
               onClick={finish}
               className="inline-flex h-14.5 shrink-0 items-center gap-2.5 rounded-full border-[1.5px] border-faint pr-6 pl-5 text-lg font-[650] tracking-[-0.02em] hover:border-ink aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-white tall:h-14"
             >
@@ -196,8 +208,11 @@ export function Assembly({ bundle: { guide, shapes }, print, first }: AssemblyPr
           <Return bench={bench} />
           <p className="pointer-events-none absolute right-(--pad) bottom-(--low) flex h-14.5 items-center gap-3 text-[0.9375rem] text-mute tabular-nums tall:hidden">
             {!linked && kept.waiting.length > 0 && <span>저장 대기 {kept.waiting.length}</span>}
+            {went.again.size > 0 && (
+              <span className="font-[550] text-accent">다시 볼 단계 {went.again.size}</span>
+            )}
             <span>
-              완료 {did} / {walk.stops.length}
+              완료 {went.done.size} / {steps.length}
             </span>
           </p>
           {memo && (
@@ -211,9 +226,9 @@ export function Assembly({ bundle: { guide, shapes }, print, first }: AssemblyPr
           )}
         </>
       ) : (
-        <Chapters {...{ walk, done, section }} onChoose={setSection} onGo={go} />
+        <Chapters {...{ walk, went, section }} onChoose={setSection} onGo={go} />
       )}
-      <Line {...{ walk, done }} at={section === null ? at : null} onGo={go} />
+      <Line {...{ walk, went }} at={section === null ? at : null} onGo={go} />
     </main>
   );
 }

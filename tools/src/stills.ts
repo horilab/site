@@ -4,12 +4,12 @@
 //
 // 화면이 그리는 것을 그대로 찍는다: 글과 부품과 3D가 사용자가 보는 것과 같다. 이미 찍은 판이면 아무것도 하지 않는다.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import type { Index } from "../../web/src/contract/index.ts";
 import { Chrome, type Page } from "./chrome.ts";
+import { readIndex } from "./shelf.ts";
 import { DRAWN, openSite } from "./site.ts";
 
 /** 창 없는 크롬을 이만큼 나란히 띄운다. 쪽을 한 크롬에 여럿 두면 뒤에 있는 쪽이 멈춘다 */
@@ -21,9 +21,10 @@ const QUALITY = 82;
 
 /** 찍은 판의 폴더를 준다 */
 export async function stills(shelf: string, guide: string, out: string): Promise<string> {
-  const index = JSON.parse(readFileSync(join(shelf, "index.json"), "utf8")) as Index;
   const [robot, id] = guide.split("/");
-  const found = index.robots.find((one) => one.id === robot)?.guides.find((one) => one.id === id);
+  const found = readIndex(shelf)
+    .robots.find((one) => one.id === robot)
+    ?.guides.find((one) => one.id === id);
   if (!found) throw new Error(`${shelf}에 ${guide}가 없다`);
   const folder = join(out, found.now.print);
   if (existsSync(folder)) return folder;

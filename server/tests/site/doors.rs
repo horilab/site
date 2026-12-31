@@ -1,7 +1,7 @@
 //! 시험하는 서버 하나와, 그것을 두 문으로 부르는 법.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
@@ -52,6 +52,20 @@ pub const DOORS: [Door; 2] = [Door::Screen, Door::Claude];
 /// 시험용 작은 선반
 pub fn small() -> PathBuf {
     PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../fixtures/small"))
+}
+
+/// 폴더를 통째로 옮긴다
+pub fn copy(from: &Path, to: &Path) {
+    fs::create_dir_all(to).expect("폴더");
+    for entry in fs::read_dir(from).expect("폴더") {
+        let entry = entry.expect("폴더");
+        let to = to.join(entry.file_name());
+        if entry.file_type().expect("갈래").is_dir() {
+            copy(&entry.path(), &to);
+        } else {
+            fs::copy(entry.path(), to).expect("옮기기");
+        }
+    }
 }
 
 impl Site {

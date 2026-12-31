@@ -17,6 +17,8 @@ interface WordsProps {
   walk: Walk;
   /** 몇 번째 단계 */
   at: number;
+  /** 완료한 뒤 설계가 바뀐 단계다 */
+  again: boolean;
   theme: Theme;
   /** 장 이름을 눌렀다: 차례를 연다 */
   onChapter: () => void;
@@ -24,7 +26,7 @@ interface WordsProps {
   children: ReactNode;
 }
 
-export function Words({ bench, walk, at, theme, onChapter, children }: WordsProps) {
+export function Words({ bench, walk, at, again, theme, onChapter, children }: WordsProps) {
   const reading = useReading(({ on }) => on);
   const { step, chapter, nth } = walk.stops[at]!;
   const { title, first, last } = walk.sections[chapter]!;
@@ -44,9 +46,14 @@ export function Words({ bench, walk, at, theme, onChapter, children }: WordsProp
         <h1 className="mt-[0.3em] font-title text-[clamp(1.75rem,2.75vw,2.625rem)]/[1.18] font-[650] tracking-[-0.05em] text-balance tall:mt-[0.15em] tall:text-[min(7.4vw,2rem)]">
           {step.title}
         </h1>
+        {again && (
+          <p className="mt-[0.5em] font-[650] text-accent">완료한 뒤 설계가 바뀐 단계입니다</p>
+        )}
         {reading && (
           <>
-            <p className="mt-[0.8em] text-[1.0625rem]/[1.55] text-pretty">{step.todo}</p>
+            {step.todo && (
+              <p className="mt-[0.8em] text-[1.0625rem]/[1.55] text-pretty">{step.todo}</p>
+            )}
             {step.caution && (
               <p className="relative mt-[0.6em] pl-4.5 font-[550] text-pretty before:absolute before:top-[0.5em] before:left-0 before:size-2 before:rounded-full before:bg-bad">
                 {step.caution}

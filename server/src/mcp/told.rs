@@ -1,14 +1,13 @@
 //! Claude에게 보이는 글. 화면이 그림으로 보이는 것을 글로 옮긴다.
 
-use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use time::macros::{format_description, offset};
 
-use crate::types::{Ask, Done, Guide, Mark, Step, Use, UseKind, Verdict};
-use crate::work::{Page, Seen, nth};
+use crate::types::{Ask, DesignState, Guide, Mark, Step, Use, UseKind, Verdict};
+use crate::work::{Page, Seen, changed, done_of, nth};
 
 /// 붙을 때 알려 주는 쓰는 법. Claude Code는 2 KB까지만 읽는다
 pub fn how(photos: &str) -> String {
@@ -20,14 +19,18 @@ pub fn how(photos: &str) -> String {
 4. 같은 답을 answer로 적는다. PC의 그 단계에 뜬다. 사진은 먼저 올리고 받은 번호를 photos에 넣는다:
    curl -sS --data-binary @<파일> {photos}
    폰으로 보낸 사진은 ~/.claude/uploads 아래에 있다. 사람, 집 안, 화면, 문서가 찍힌 사진은 올리지 않는다.
-완료는 사용자만 화면에서 누른다. 가이드가 틀려 보이면 그렇게 말한다."
+완료는 사용자만 화면에서 누른다. 가이드가 틀려 보이면 그렇게 말한다. 고칠 것은 notes에 모여 있고, 설계를 고치면 가이드는 저절로 새로 만들어진다."
     )
 }
 
 /// 단계 하나
 pub fn step(seen: &Seen, now: OffsetDateTime) -> String {
     let Seen {
-        page: Page { guide, state },
+        page: Page {
+            entry,
+            guide,
+            state,
+        },
         at,
         still,
     } = seen;
@@ -54,7 +57,12 @@ pub fn step(seen: &Seen, now: OffsetDateTime) -> String {
         )),
         None => text.line("사용자는 이 가이드를 아직 열지 않았다"),
     }
-    text.line(&format!("할 일: {}", step.todo));
+    if let Some(line) = designed(&entry.state) {
+        text.line(&line);
+    }
+    if !step.todo.is_empty() {
+        text.line(&format!("할 일: {}", step.todo));
+    }
     if let Some(caution) = &step.caution {
         text.line(&format!("조심: {caution}"));
     }
@@ -69,11 +77,10 @@ pub fn step(seen: &Seen, now: OffsetDateTime) -> String {
     if !words.is_empty() {
         text.line(&format!("그림의 표: {}", words.join(", ")));
     }
-    let done = state.done.iter().find(|done| done.step == step.id);
-    text.line(&match done {
+    text.line(&match done_of(state, step) {
         None => "완료: 아직".to_owned(),
         Some(done) if changed(done, step) => format!(
-            "완료: {}. 그 뒤 설계가 바뀌어 하는 일이 달라졌다",
+            "완료: {}에 했지만 그 뒤 설계가 바뀌어 다시 봐야 한다",
             when(&done.at)
         ),
         Some(done) => format!("완료: {}", when(&done.at)),
@@ -109,10 +116,15 @@ pub fn step(seen: &Seen, now: OffsetDateTime) -> String {
 }
 
 /// 가이드 하나의 형편과 적어 둔 것 모두
-pub fn notes(Page { guide, state }: &Page) -> String {
+pub fn notes(
+    Page {
+        entry,
+        guide,
+        state,
+    }: &Page,
+) -> String {
     let places = places(guide);
-    let steps: HashMap<&str, &Step> = guide.steps().map(|step| (step.id.as_str(), step)).collect();
-    let did = |step: &Step| state.done.iter().any(|done| done.step == step.id);
+    let did = |step: &Step| done_of(state, step).is_some_and(|done| !changed(done, step));
     let mut text = Text::default();
     text.line(&format!(
         "{} ({}/{}): {}단계 가운데 {}단계 완료",
@@ -138,21 +150,29 @@ pub fn notes(Page { guide, state }: &Page) -> String {
             when(&here.at)
         ));
     }
-    let other: Vec<String> = state
-        .done
-        .iter()
-        .filter(|done| {
-            steps
-                .get(done.step.as_str())
-                .is_some_and(|step| changed(done, step))
-        })
-        .map(|done| named(guide, &places, &done.step))
+    let other: Vec<String> = guide
+        .steps()
+        .filter(|step| done_of(state, step).is_some_and(|done| changed(done, step)))
+        .map(|step| named(guide, &places, &step.id))
         .collect();
     if !other.is_empty() {
         text.line(&format!(
-            "완료한 뒤 하는 일이 바뀐 단계: {}",
+            "완료한 뒤 설계가 바뀌어 다시 볼 단계: {}",
             other.join(", ")
         ));
+    }
+    text.line(&format!(
+        "이 판의 설계가 바뀐 때: {}",
+        when(&entry.now.made_at)
+    ));
+    if let Some(line) = designed(&entry.state) {
+        text.line(&line);
+    }
+    if !entry.remarks.is_empty() {
+        text.line("설계나 가이드의 글에서 손볼 것 (새 판을 만들며 저절로 찾은 것):");
+        for remark in &entry.remarks {
+            text.line(&format!("- {remark}"));
+        }
     }
     if state.notes.is_empty() {
         text.line("메모: 없음");
@@ -250,8 +270,17 @@ fn asked(ask: &Ask) -> String {
     )
 }
 
-fn changed(done: &Done, step: &Step) -> bool {
-    done.print != step.print
+/// 지금 판이 설계와 같지 않으면 그렇다고 말한다
+fn designed(state: &DesignState) -> Option<String> {
+    match state {
+        DesignState::Same => None,
+        DesignState::Making => Some(
+            "설계가 바뀌어 새 판을 만드는 중이다. 지금 보이는 것은 앞 설계의 것이다".to_owned(),
+        ),
+        DesignState::Differs { reason } => {
+            Some(format!("이 가이드는 지금 설계와 다르다. 까닭: {reason}"))
+        }
+    }
 }
 
 /// 때를 우리나라 시각으로. 서버의 시계는 UTC로 돈다

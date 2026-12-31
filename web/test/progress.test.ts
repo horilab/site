@@ -11,6 +11,7 @@ import {
   mark,
   open,
   useProgress,
+  wentOver,
   whereIn,
   write,
 } from "../src/data/progress";
@@ -127,18 +128,30 @@ describe("브라우저에 남기", () => {
 });
 
 describe("이어 할 자리", () => {
-  const steps = ["a", "b", "c"].map((id) => ({ id }));
+  const steps = ["a", "b", "c"].map((id) => ({ id, print: `print-${id}` }));
   const at = "2026-12-31T19:00:00+09:00";
-  const did = (...ids: string[]) => ids.map((step) => ({ step, print: "", at }));
+  const did = (...ids: string[]) => ids.map((step) => ({ step, print: `print-${step}`, at }));
 
   it("보던 단계이고, 연 적이 없으면 처음이다", () => {
-    expect(whereIn(steps, { here: { step: "c", at }, done: did("a") })).toEqual({ at: 2, left: 2 });
-    expect(whereIn(steps, { done: [] })).toEqual({ at: 0, left: 3 });
+    const here = { step: "c", at };
+    expect(whereIn(steps, { here, done: did("a") })).toEqual({ at: 2, left: 2, again: 0 });
+    expect(whereIn(steps, { done: [] })).toEqual({ at: 0, left: 3, again: 0 });
   });
 
   it("보던 단계가 이 판에서 없어졌으면 아직 안 한 첫 단계다", () => {
     const here = { step: "gone", at };
-    expect(whereIn(steps, { here, done: did("gone", "a") })).toEqual({ at: 1, left: 2 });
-    expect(whereIn(steps, { here, done: did("a", "b", "c") })).toEqual({ at: 2, left: 0 });
+    expect(whereIn(steps, { here, done: did("gone", "a") })).toMatchObject({ at: 1, left: 2 });
+    expect(whereIn(steps, { here, done: did("a", "b", "c") })).toMatchObject({ at: 2, left: 0 });
+  });
+
+  it("완료한 뒤 설계가 바뀐 단계는 한 것이 아니라 다시 볼 것이다", () => {
+    const done = [...did("a", "gone"), { step: "b", print: "앞 판의 지문", at }];
+    expect(wentOver(steps, done)).toEqual({ done: new Set(["a"]), again: new Set(["b"]) });
+    expect(whereIn(steps, { done })).toEqual({ at: 0, left: 2, again: 1 });
+    // 다시 완료하면 한 것이다
+    expect(wentOver(steps, did("a", "b"))).toEqual({
+      done: new Set(["a", "b"]),
+      again: new Set(),
+    });
   });
 });

@@ -46,6 +46,9 @@ pub struct GuideEntry {
     pub now: Edition,
     /// 설계와 견준 상태
     pub state: DesignState,
+    /// 새 판을 만들며 저절로 정한 것과 눈에 띈 흠. 화면에는 보이지 않고, Claude가 읽고 설계나 글을 고친다
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub remarks: Vec<String>,
 }
 
 /// 단계 하나의 이름
@@ -56,6 +59,8 @@ pub struct StepName {
     pub id: String,
     /// 화면에 보이는 이름
     pub title: String,
+    /// 그 단계의 지문. 완료한 때와 다르면 다시 볼 단계다
+    pub print: String,
 }
 
 /// 묶음 한 판
@@ -76,9 +81,9 @@ pub enum DesignState {
     Same,
     /// 설계가 바뀌어 새 판을 만드는 중이다
     Making,
-    /// 설계는 바뀌었는데 새 판이 검사를 지나지 못했다. 앞 판을 보이고 있다
+    /// 설계와 다르다: 새 판을 만들지 못해 앞 판을 보이고 있거나, 새 판에 빠진 것이 있다
     Differs {
-        /// 막힌 까닭
+        /// 무엇이 막혔거나 빠졌나
         reason: String,
     },
 }

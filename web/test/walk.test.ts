@@ -6,7 +6,7 @@ import type { Step } from "../src/contract/guide";
 import { gathered } from "../src/guide/logic/notes";
 import { sectionScenery } from "../src/guide/logic/scenery";
 import { wordsOf } from "../src/guide/logic/uses";
-import { countDone, walkOf } from "../src/guide/logic/walk";
+import { countIn, walkOf } from "../src/guide/logic/walk";
 import { guide } from "./small";
 
 const walk = walkOf(guide);
@@ -28,8 +28,8 @@ describe("차례", () => {
   });
 
   it("장마다 완료한 수를 센다", () => {
-    expect(countDone(walk, new Set())).toEqual([0, 0]);
-    expect(countDone(walk, new Set([ids[0]!, ids[1]!, ids[3]!, "gone"]))).toEqual([2, 1]);
+    expect(countIn(walk, new Set())).toEqual([0, 0]);
+    expect(countIn(walk, new Set([ids[0]!, ids[1]!, ids[3]!, "gone"]))).toEqual([2, 1]);
   });
 });
 

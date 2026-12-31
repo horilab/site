@@ -1,15 +1,16 @@
 // 차례: 장의 이름이 곧 메뉴다 (메인과 같다). 고르면 그 장까지 조립한 모습이 서고, 아래 단추로 들어간다
 
+import type { Went } from "../data/progress";
 import { CHECK } from "../ui/glyphs";
 import { Go } from "../ui/Go";
 import { Icon } from "../ui/Icon";
 import { useSteps } from "../ui/steps";
 import { useKeys } from "./keys";
-import { countDone, type Walk } from "./logic/walk";
+import { countIn, type Walk } from "./logic/walk";
 
 interface ChaptersProps {
   walk: Walk;
-  done: ReadonlySet<string>;
+  went: Went;
   /** 보고 있는 장 */
   section: number;
   onChoose: (section: number) => void;
@@ -17,13 +18,14 @@ interface ChaptersProps {
   onGo: (at: number) => void;
 }
 
-export function Chapters({ walk, done, section, onChoose, onGo }: ChaptersProps) {
+export function Chapters({ walk, went: { done, again }, section, onChoose, onGo }: ChaptersProps) {
   const { stops, sections } = walk;
   const { title, about, first, last } = sections[section]!;
-  const counts = countDone(walk, done);
-  // 하던 장이면 아직 안 한 첫 단계로, 아니면 그 장의 처음으로
+  const counts = countIn(walk, done);
+  const agains = countIn(walk, again);
+  // 하던 장이면 아직 안 했거나 다시 볼 첫 단계로, 아니면 그 장의 처음으로
   const next = stops.findIndex(({ step }) => !done.has(step.id));
-  const doing = done.size > 0 && next >= first && next <= last;
+  const doing = done.size + again.size > 0 && next >= first && next <= last;
   const enter = () => onGo(doing ? next : first);
 
   useSteps((by) => sections[section + by] && onChoose(section + by));
@@ -45,7 +47,7 @@ export function Chapters({ walk, done, section, onChoose, onGo }: ChaptersProps)
           >
             {one.title}
             <small className="ml-[0.7em] align-[0.18em] font-sans text-[1.0625rem]/none font-medium tracking-[-0.01em] tabular-nums">
-              <Count done={counts[i]!} all={one.last - one.first + 1} />
+              <Count done={counts[i]!} again={agains[i]!} all={one.last - one.first + 1} />
             </small>
           </button>
         ))}
@@ -63,8 +65,13 @@ export function Chapters({ walk, done, section, onChoose, onGo }: ChaptersProps)
   );
 }
 
-/** 다 했으면 표시 하나, 하는 중이면 몇 개 했는지, 아직이면 모두 몇 개인지 */
-function Count({ done, all }: { done: number; all: number }) {
+/** 다 했으면 표시 하나, 하는 중이면 몇 개 했는지, 아직이면 모두 몇 개인지. 다시 볼 것이 있으면 그 수도 */
+function Count({ done, again, all }: { done: number; again: number; all: number }) {
   if (done === all) return <Icon of={CHECK} className="inline size-[1em]" />;
-  return done ? `${done} / ${all}` : all;
+  return (
+    <>
+      {done || again ? `${done} / ${all}` : all}
+      {again > 0 && <b className="ml-[0.7em] font-[650] text-accent">다시 볼 것 {again}</b>}
+    </>
+  );
 }

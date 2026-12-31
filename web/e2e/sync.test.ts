@@ -1,13 +1,20 @@
-// 저장 서버와 화면: 한쪽에서 누른 것이 다른 쪽에 보이고, 서버가 꺼진 동안 누른 것도 남고, Claude의 답이 뜬다
+// 저장 서버와 화면: 한쪽에서 누른 것이 다른 쪽에 보이고, 서버가 꺼진 동안 누른 것도 남고, Claude의 답이 뜨고, 설계가 바뀐 것을 안다
+
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { Page } from "../../tools/src/chrome";
+import { nowIn, put, readIndex, site, writeIndex } from "../../tools/src/shelf";
+import { openSite } from "../../tools/src/site";
 import type { Event, GuideState } from "../src/contract/api";
+import type { Guide } from "../src/contract/guide";
+import type { DesignState } from "../src/contract/index";
 import { GUIDE, lead, lid, screw, servo, SIZE, steps, TITLE } from "./guide";
 import { Server } from "./server";
-import { openSite } from "../../tools/src/site";
-import { DRAWN, tap, visits } from "./visit";
+import { DRAWN, named, tap, visits } from "./visit";
 
 /** 서버에 가 닿기를 기다리는 시간 [ms]: 머문 단계와 메모는 1 ~ 2초 뒤에 보낸다 */
 const SOON = { timeout: 5000 };
@@ -18,7 +25,7 @@ beforeAll(async () => {
 }, 300_000);
 afterAll(() => server?.close());
 
-const visit = visits(SIZE, () => openSite({ server: server.url }));
+const visit = visits(SIZE, () => openSite({ shelf: server.shelf, server: server.url }));
 /** 주소의 이름이 다르면 브라우저에 저장하는 칸도 다르다: 다른 기기로 연 것과 같다 */
 const elsewhere = async (path: string) => {
   const page = await visit("");
@@ -133,5 +140,69 @@ describe("Claude", () => {
     await page.until(card, 1000);
     expect(await page.run(`${card}.innerText`)).toContain("이제 나사를 조이세요");
     await page.until(`${card}.querySelector("img").naturalWidth === 60`);
+  });
+});
+
+describe("설계가 바뀌면", () => {
+  /** 설계를 고쳐 만든 새 판을 선반에 놓는다 */
+  const publish = async (change: (guide: Guide) => void) => {
+    const fresh = mkdtempSync(join(tmpdir(), "site-edition-"));
+    cpSync(nowIn(server.shelf, GUIDE)!, fresh, { recursive: true });
+    const file = join(fresh, "guide.json");
+    const guide = JSON.parse(readFileSync(file, "utf8")) as Guide;
+    change(guide);
+    writeFileSync(file, JSON.stringify({ ...guide, made_at: new Date().toISOString() }));
+    put(server.shelf, GUIDE, fresh, await site("print", fresh));
+    await site("index", server.shelf);
+    rmSync(fresh, { recursive: true });
+  };
+  const says = (state: DesignState) => {
+    const index = readIndex(server.shelf);
+    index.robots[0]!.guides[0]!.state = state;
+    writeIndex(server.shelf, index);
+  };
+
+  it("조립하던 판은 그대로 두고, 누르면 같은 단계에서 새 판이 된다. 바뀐 단계는 다시 볼 것이다", async () => {
+    clear();
+    const page = await visit(`${GUIDE}/${servo.id}`);
+    await tap(page, "완료");
+    await at(page, lid);
+    await tap(page, "완료");
+    await at(page, screw);
+    says({ kind: "making" });
+    await shows(page, "설계가 바뀌어 새로 만드는 중", 6000);
+
+    // 맨 앞에 단계 하나가 끼고, 이미 끝낸 뚜껑 누르기의 하는 일이 바뀌었다
+    await publish(({ chapters: [bottom] }) => {
+      const made = bottom!.steps.find(({ id }) => id === lid.id);
+      if (made) made.print = "00000000000000aa";
+      bottom!.steps.unshift({ ...bottom!.steps[0]!, id: "washer-in-base", title: "와셔 넣기" });
+    });
+    await page.until(named("새 설계로 바꾸기"), 6000);
+    expect(await text(page)).toContain("완료 2 / 4");
+    await tap(page, "새 설계로 바꾸기");
+    await shows(page, "완료 1 / 5");
+    await at(page, screw);
+    expect(await text(page)).toContain("다시 볼 단계 1");
+    expect(await page.run(`!!${named("새 설계로 바꾸기")}`)).toBe(false);
+
+    await tap(page, "이전");
+    await at(page, lid);
+    await shows(page, "완료한 뒤 설계가 바뀐 단계입니다");
+    await tap(page, "완료");
+    await shows(page, "완료 2 / 5");
+    expect(await text(page)).not.toContain("설계가 바뀐 단계");
+    // 새 지문으로 적혔다: 다른 기기에서도 한 것이다
+    await expect.poll(async () => (await state()).done.length, SOON).toBe(2);
+    expect(await server.tool("notes", {})).not.toContain("다시 볼 단계");
+  });
+
+  it("새 판을 못 만들었으면 앞 판을 보이면서 다르다고 적는다", async () => {
+    clear();
+    const page = await visit(`${GUIDE}/${servo.id}`);
+    says({ kind: "differs", reason: "SyntaxError: s2_j3.py 40줄" });
+    await shows(page, "설계와 다름, 고치는 중", 6000);
+    says({ kind: "same" });
+    await page.until(`!document.querySelector("main").innerText.includes("설계와 다름")`, 6000);
   });
 });

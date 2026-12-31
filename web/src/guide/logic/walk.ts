@@ -36,10 +36,9 @@ export function walkOf({ chapters }: Guide): Walk {
   return { stops, sections };
 }
 
-/** 장마다 완료한 단계의 수 */
-export function countDone({ stops, sections }: Walk, done: ReadonlySet<string>): number[] {
+/** 장마다 이 가운데 몇이 들었나 (완료한 단계, 다시 볼 단계) */
+export function countIn({ stops, sections }: Walk, ids: ReadonlySet<string>): number[] {
   return sections.map(
-    ({ first, last }) =>
-      stops.slice(first, last + 1).filter(({ step }) => done.has(step.id)).length,
+    ({ first, last }) => stops.slice(first, last + 1).filter(({ step }) => ids.has(step.id)).length,
   );
 }

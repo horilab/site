@@ -3,9 +3,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { Index } from "../src/contract/index";
+import { designOf } from "../src/data/design";
 import { type Item, itemsOf, latestOf } from "../src/home/logic/items";
 import { approach, type Motion } from "../src/home/logic/motion";
-import { day, designOf, wordsOf } from "../src/home/logic/words";
+import { day, wordsOf } from "../src/home/logic/words";
 import { index } from "./small";
 
 const entry = index.robots[0]!.guides[0]!;
@@ -80,7 +81,8 @@ describe("글", () => {
 
 describe("설계와 견준 상태", () => {
   it.each([
-    [entry, null, { kind: "same", text: "설계와 같음", at: entry.now.made_at }],
+    // 연 적이 없는 브라우저에는 앞 판이 없다
+    [entry, "", { kind: "same", text: "설계와 같음", at: entry.now.made_at }],
     [entry, entry.now.print, { kind: "same", text: "설계와 같음", at: entry.now.made_at }],
     [entry, "bbbb", { kind: "new", text: "새 설계로 바뀜", at: entry.now.made_at }],
     [

@@ -23,8 +23,8 @@ use crate::live::{Heard, Listener, Live};
 use crate::photo::{self, Kind};
 use crate::store::{Down, NewAsk, NewPhoto, Store};
 use crate::types::{
-    Ask, DoneChange, DoneKind, Event, Guide, GuideState, Health, HereChange, Index, NoteChange,
-    PhotoKept, Step, Verdict,
+    Ask, Done, DoneChange, DoneKind, Event, Guide, GuideEntry, GuideState, Health, HereChange,
+    Index, NoteChange, PhotoKept, Step, Verdict,
 };
 
 /// 메모, 물음, 답 하나의 끝 [글자]
@@ -88,6 +88,8 @@ pub struct Work {
 
 /// 가이드 하나와 거기에 적힌 것
 pub struct Page {
+    /// 표에 적힌 것: 지금 판과, 설계와 견준 상태
+    pub entry: GuideEntry,
     pub guide: Guide,
     pub state: GuideState,
 }
@@ -196,7 +198,7 @@ impl Work {
                 )));
             }
         }
-        let (key, guide) = self.guide(new.guide.as_deref()).await?;
+        let (key, _, guide) = self.guide(new.guide.as_deref()).await?;
         let at = place(&guide, &new.step)?;
         let step = nth(&guide, at).id.clone();
         let row = NewAsk {
@@ -233,14 +235,18 @@ impl Work {
 
     /// 가이드 하나와 적힌 것. 이름을 비우면 마지막으로 보던 것
     pub async fn page(&self, guide: Option<&str>) -> Result<Page, No> {
-        let (key, guide) = self.guide(guide).await?;
+        let (key, entry, guide) = self.guide(guide).await?;
         let state = self.store.state(&key).await?;
-        Ok(Page { guide, state })
+        Ok(Page {
+            entry,
+            guide,
+            state,
+        })
     }
 
     /// 단계 하나. `step`을 비우면 지금 보는 단계다
     pub async fn seen(&self, guide: Option<&str>, step: Option<&str>) -> Result<Seen, No> {
-        let (key, guide) = self.guide(guide).await?;
+        let (key, entry, guide) = self.guide(guide).await?;
         let state = self.store.state(&key).await?;
         let at = match (step, &state.here) {
             (Some(step), _) => place(&guide, step)?,
@@ -256,8 +262,14 @@ impl Work {
                 )));
             }
         };
-        let still = self.still(&key, &nth(&guide, at).id).await;
-        let page = Page { guide, state };
+        let still = self
+            .still(&key, &entry.now.print, &nth(&guide, at).id)
+            .await;
+        let page = Page {
+            entry,
+            guide,
+            state,
+        };
         Ok(Seen { page, at, still })
     }
 
@@ -389,8 +401,9 @@ impl Work {
         find(&self.index().await?, guide).map(|_| ())
     }
 
-    /// 가이드의 이름(`<로봇>/<가이드>`)과 지금 판. 이름을 비우면 마지막으로 보던 것이고, 본 적이 없으면 선반의 첫 가이드다
-    async fn guide(&self, name: Option<&str>) -> Result<(String, Guide), No> {
+    /// 가이드의 이름(`<로봇>/<가이드>`), 표에 적힌 것, 지금 판. 이름을 비우면 마지막으로 보던 것이고, 본 적이 없으면 선반의
+    /// 첫 가이드다
+    async fn guide(&self, name: Option<&str>) -> Result<(String, GuideEntry, Guide), No> {
         let index = self.index().await?;
         let latest = match name {
             Some(_) => None,
@@ -402,15 +415,13 @@ impl Work {
             (None, _) => first_guide(&index)
                 .ok_or_else(|| No::Missing("조립 가이드가 하나도 없다".to_owned()))?,
         };
-        let print = find(&index, &name)?;
-        let folder = self.folders.bundles.join(&name).join(print);
+        let entry = find(&index, &name)?.clone();
+        let folder = self.folders.bundles.join(&name).join(&entry.now.print);
         let guide = read(move || guide::load(&folder)).await?;
-        Ok((name, guide))
+        Ok((name, entry, guide))
     }
 
-    async fn still(&self, guide: &str, step: &str) -> Option<Vec<u8>> {
-        let index = self.index().await.ok()?;
-        let print = find(&index, guide).ok()?;
+    async fn still(&self, guide: &str, print: &str, step: &str) -> Option<Vec<u8>> {
         let folder = self.folders.stills.join(guide).join(print);
         fs::read(folder.join(format!("{step}.webp"))).await.ok()
     }
@@ -468,8 +479,8 @@ async fn age(path: &Path) -> Option<(SystemTime, u64)> {
     Some((found.modified().ok()?, found.len()))
 }
 
-/// 선반에서 가이드를 찾아 지금 판의 지문을 준다
-fn find<'a>(index: &'a Index, name: &str) -> Result<&'a str, No> {
+/// 선반에서 가이드를 찾는다
+fn find<'a>(index: &'a Index, name: &str) -> Result<&'a GuideEntry, No> {
     let guides = || {
         index.robots.iter().flat_map(|robot| {
             let name = move |id| format!("{}/{id}", robot.id);
@@ -481,7 +492,7 @@ fn find<'a>(index: &'a Index, name: &str) -> Result<&'a str, No> {
     };
     guides()
         .find(|(known, _)| known == name)
-        .map(|(_, guide)| guide.now.print.as_str())
+        .map(|(_, guide)| guide)
         .ok_or_else(|| {
             let known: Vec<String> = guides().map(|(known, _)| known).collect();
             No::Missing(format!(
@@ -534,8 +545,18 @@ fn place(guide: &Guide, text: &str) -> Result<usize, No> {
 fn first_left(guide: &Guide, state: &GuideState) -> usize {
     guide
         .steps()
-        .position(|step| !state.done.iter().any(|done| done.step == step.id))
+        .position(|step| done_of(state, step).is_none_or(|done| changed(done, step)))
         .unwrap_or_else(|| guide.steps().count().saturating_sub(1))
+}
+
+/// 이 단계를 완료한 기록
+pub fn done_of<'a>(state: &'a GuideState, step: &Step) -> Option<&'a Done> {
+    state.done.iter().find(|done| done.step == step.id)
+}
+
+/// 완료한 뒤 설계가 바뀌어 하는 일이 달라졌나. 다시 볼 단계이고, 한 것으로 세지 않는다
+pub fn changed(done: &Done, step: &Step) -> bool {
+    done.print != step.print
 }
 
 /// `at`은 이 가이드에서 찾은 자리다

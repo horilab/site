@@ -1,6 +1,5 @@
-// 메인의 글: 고른 것에서 지금 할 수 있는 일, 어디까지 했나, 3D와 가이드가 지금 설계의 것인가
+// 메인의 글: 고른 것에서 지금 할 수 있는 일, 어디까지 했나
 
-import type { GuideEntry } from "../../contract/index";
 import type { Item } from "./items";
 
 /** 누르면 가는 단추와 그 옆의 글 */
@@ -50,24 +49,6 @@ export function wordsOf({ id, guide }: Item, went: Went | null, hasMap: boolean)
     count: { at: at + 1, all: steps.length },
     done: 1 - left / steps.length,
   };
-}
-
-export interface Design {
-  kind: "same" | "new" | "making" | "differs";
-  text: string;
-  /** 이 설계가 마지막으로 바뀐 때 (RFC 3339) */
-  at: string | null;
-}
-
-/** 설계와 견준 상태. seen은 이 브라우저가 마지막으로 연 판의 지문이다 */
-export function designOf({ now, state }: GuideEntry, seen: string | null): Design {
-  if (state.kind === "making")
-    return { kind: "making", text: "설계가 바뀌어 새로 만드는 중", at: null };
-  if (state.kind === "differs")
-    return { kind: "differs", text: "설계와 다름, 고치는 중", at: null };
-  return seen === null || seen === now.print
-    ? { kind: "same", text: "설계와 같음", at: now.made_at }
-    : { kind: "new", text: "새 설계로 바뀜", at: now.made_at };
 }
 
 /** 12월 31일 05:51 */

@@ -15,19 +15,23 @@
           "steps": [
             {
               "id": "servo-into-base",
-              "title": "서보 넣기"
+              "title": "서보 넣기",
+              "print": "0000000000000001"
             },
             {
               "id": "lid-on-servo",
-              "title": "뚜껑 누르기"
+              "title": "뚜껑 누르기",
+              "print": "0000000000000002"
             },
             {
               "id": "lid-screw",
-              "title": "뚜껑 조이기"
+              "title": "뚜껑 조이기",
+              "print": "0000000000000003"
             },
             {
               "id": "lead-to-base",
-              "title": "선 잇기"
+              "title": "선 잇기",
+              "print": "0000000000000004"
             }
           ],
           "now": {
