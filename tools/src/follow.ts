@@ -8,9 +8,11 @@
 //
 // 설계는 이 레포 밖에 있고, 묶음을 만드는 프로그램(SITE_DESIGN)도 그쪽 것이다. 부르는 법은 둘이다:
 //
-//     <프로그램> look                  설계마다의 지문. 표준 출력에 JSON 한 줄: [{"name": "<로봇>", "print": "<지문>"}]
-//     <프로그램> make <로봇> <빈 폴더>    <폴더>/<로봇>/<model이나 가이드>/에 묶음을, 끝에 <폴더>/made.json을 쓴다 (Made)
+//     <프로그램> look                  자리마다의 지문. 표준 출력에 JSON 한 줄: [{"name": "<자리>", "print": "<지문>"}]
+//     <프로그램> make <자리> <빈 폴더>    <폴더>/bundle/에 묶음을, 끝에 <폴더>/made.json을 쓴다 (Made)
 //                                     끝나는 값: 0 만들었다 / 3 만드는 동안 설계가 또 바뀌었다 / 그 밖 못 만들었다
+//
+// 자리는 선반의 <로봇>/<model이나 가이드>다. 하나가 깨져도 나머지는 간다. 앞에 적힌 것부터 만든다.
 //
 // 검사, 정지 그림, 올리기, 상태를 알리는 일은 모두 여기서 한다. 새 판은 옆에서 다 해 본 뒤에 선반에 놓으므로, 막히면 앞 판이
 // 그대로 남고 화면에는 "설계와 다름"이 뜬다.
@@ -22,6 +24,7 @@ import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -34,7 +37,7 @@ import {
 } from "node:fs";
 import { createServer } from "node:net";
 import { constants, homedir, setPriority, tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 
@@ -43,8 +46,9 @@ import { nowIn, put, readIndex, same, site, writeIndex } from "./shelf.ts";
 import { stills } from "./stills.ts";
 import { bundles, settings } from "./upload.ts";
 
-/** 설계 하나 (로봇 하나). 하나가 깨져도 나머지는 간다 */
+/** 자리 하나의 설계 */
 interface Design {
+  /** `<로봇>/<model이나 가이드>` */
   name: string;
   /** 설계 파일들의 내용에서 나온 지문 */
   print: string;
@@ -136,7 +140,9 @@ export class Follow {
         const { failed } = this.#memory.designs[name] ?? {};
         return failed !== undefined && Date.now() - failed > this.#again;
       });
-      const todo = [...moved, ...again];
+      // 모형이 아직 없는 로봇은 모형부터다: 가이드만 있는 로봇은 표에 없다
+      const early = ({ name }: Design) => !isModel(name) && !nowIn(this.#shelf, modelOf(name));
+      const todo = [...moved, ...again].sort((a, b) => Number(early(a)) - Number(early(b)));
       if (!todo.length) return;
       // 고치는 중일 수 있다: 한 번 더 볼 때까지 그대로인 것부터 만든다
       const settled = todo.find(({ name, print }) => before.get(name) === print);
@@ -167,11 +173,11 @@ export class Follow {
       const { print, notes, differs } = JSON.parse(
         readFileSync(join(out, "made.json"), "utf8"),
       ) as Made;
-      rmSync(join(out, "made.json"));
-      const placed = await this.#place(out);
+      const said = (await this.#place(name, join(out, "bundle")))
+        ? "새 판을 놓았다"
+        : "보이는 것은 그대로다";
       const state: DesignState = differs ? { kind: "differs", reason: differs } : { kind: "same" };
       this.#memory.designs[name] = { print, state, remarks: notes };
-      const said = placed.length ? `새 판 ${placed.join(", ")}` : "보이는 것은 그대로다";
       this.#say(`${name}: ${said}${differs ? ` (설계와 다름: ${differs})` : ""}`);
     } catch (error) {
       const reason = (error instanceof Error ? error.message : String(error)).slice(0, 600);
@@ -234,35 +240,32 @@ export class Follow {
     throw new Error(last || `설계 프로그램이 ${code}로 끝났다`);
   }
 
-  /** 새로 만든 것을 옆의 작은 선반에서 검사하고 그려 본 뒤 진짜 선반에 놓는다. 바뀐 자리를 준다 */
-  async #place(out: string): Promise<string[]> {
-    const places = readdirSync(out).flatMap((robot) =>
-      readdirSync(join(out, robot)).map((name) => `${robot}/${name}`),
-    );
-    const fresh = places.filter((place) => {
-      const now = nowIn(this.#shelf, place);
-      return !now || !same(now, join(out, place));
-    });
-    if (!fresh.length) return [];
-    const prints = new Map<string, string>();
-    for (const place of places) {
-      const folder = join(out, place);
-      const now = place.endsWith("/model") ? null : nowIn(this.#shelf, place);
-      await site("check", folder, ...(now ? ["--before", now] : []));
-      const print = await site("print", folder);
-      prints.set(place, print);
-      renameSync(folder, `${folder}.new`);
-      mkdirSync(folder);
-      renameSync(`${folder}.new`, join(folder, print));
-    }
-    await site("index", out);
-    for (const place of fresh)
-      if (!place.endsWith("/model")) await stills(out, place, join(this.#home, "stills", place));
-    for (const place of fresh)
-      put(this.#shelf, place, join(out, place, prints.get(place)!), prints.get(place)!);
+  /** 새로 만든 것을 검사하고 그려 본 뒤 선반에 놓는다. 지금 판과 같으면 놓지 않고 false를 준다 */
+  async #place(name: string, folder: string): Promise<boolean> {
+    const now = nowIn(this.#shelf, name);
+    if (now && same(now, folder)) return false;
+    await site("check", folder, ...(now && !isModel(name) ? ["--before", now] : []));
+    const print = await site("print", folder);
+    if (!isModel(name)) await this.#draw(name, folder, print);
+    put(this.#shelf, name, folder, print);
     await site("index", this.#shelf);
-    for (const place of fresh) this.#forget(place);
-    return fresh;
+    this.#forget(name);
+    return true;
+  }
+
+  /** 새 판의 정지 그림을 옆의 작은 선반에서 찍는다. 그려지지 않는 단계가 있으면 여기서 막힌다 */
+  async #draw(name: string, folder: string, print: string): Promise<void> {
+    const model = nowIn(this.#shelf, modelOf(name));
+    if (!model) throw new Error(`${modelOf(name)}이 아직 없다`);
+    const shelf = mkdtempSync(join(tmpdir(), "site-shelf-"));
+    try {
+      cpSync(folder, join(shelf, name, print), { recursive: true });
+      cpSync(model, join(shelf, modelOf(name), basename(model)), { recursive: true });
+      await site("index", shelf);
+      await stills(shelf, name, join(this.#home, "stills", name));
+    } finally {
+      rmSync(shelf, { recursive: true, force: true });
+    }
   }
 
   /** 선반에서 치운 판의 정지 그림도 치운다 */
@@ -279,12 +282,22 @@ export class Follow {
     const path = join(this.#shelf, "index.json");
     if (!existsSync(path)) return;
     const index = readIndex(this.#shelf);
+    const { designs } = this.#memory;
     for (const robot of index.robots) {
-      const { state, remarks = [] } = this.#memory.designs[robot.id] ?? {};
+      // 메인의 모형에서 손볼 것을 알릴 데가 따로 없어 그 로봇의 가이드에 같이 싣는다
+      const model = designs[`${robot.id}/${MODEL}`];
+      const odd = [
+        ...(model?.remarks ?? []),
+        ...(model?.state.kind === "differs"
+          ? [`메인의 모형을 못 만들었다: ${model.state.reason}`]
+          : []),
+      ];
       for (const guide of robot.guides) {
-        guide.state = making.has(robot.id) ? { kind: "making" } : (state ?? { kind: "same" });
-        if (remarks.length) guide.remarks = remarks;
-        else delete guide.remarks;
+        const place = `${robot.id}/${guide.id}`;
+        const { state, remarks = [] } = designs[place] ?? {};
+        guide.state = making.has(place) ? { kind: "making" } : (state ?? { kind: "same" });
+        guide.remarks = [...remarks, ...odd];
+        if (!guide.remarks.length) delete guide.remarks;
       }
     }
     writeIndex(this.#shelf, index);
@@ -309,6 +322,12 @@ export class Follow {
     renameSync(`${file}.new`, file);
   }
 }
+
+/** 메인에 세우는 모형의 자리 이름 */
+const MODEL = "model";
+const isModel = (place: string) => basename(place) === MODEL;
+/** 이 자리의 로봇의 모형 */
+const modelOf = (place: string) => `${place.split("/")[0]}/${MODEL}`;
 
 /** 딸린 프로세스까지 모두 멈춘다 */
 function kill(child: ChildProcess): void {

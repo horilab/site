@@ -125,9 +125,9 @@ describe.skipIf(!has)("설계를 따라가기", () => {
     expect(made()).toBe(tried);
     const file = join(home, "follow.json");
     const memory = JSON.parse(readFileSync(file, "utf8")) as {
-      designs: { boxarm: { failed: number } };
+      designs: { "boxarm/boxes": { failed: number } };
     };
-    memory.designs.boxarm.failed -= 60 * 60_000;
+    memory.designs["boxarm/boxes"].failed -= 60 * 60_000;
     writeFileSync(file, JSON.stringify(memory));
     await follow();
     expect(made()).toBe(tried + 1);

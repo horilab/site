@@ -1,6 +1,7 @@
-// 시험용 설계 프로그램. 폴더의 design.json 하나가 설계이고, 묶음은 시험용 상자 팔을 그것대로 고친 것이다 (부르는 법은 follow.ts).
+// 시험용 설계 프로그램. 폴더의 design.json 하나가 가이드의 설계이고, 묶음은 시험용 상자 팔을 그것대로 고친 것이다. 모형은 늘
+// 그대로다 (부르는 법은 follow.ts).
 //
-//     node fake-design.ts <폴더> look | make <로봇> <빈 폴더>
+//     node fake-design.ts <폴더> look | make <자리> <빈 폴더>
 
 import { createHash } from "node:crypto";
 import {
@@ -16,7 +17,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import type { Guide } from "../../web/src/contract/guide.ts";
 
-/** 설계 */
+/** 가이드의 설계 */
 export interface Plan {
   /** 설계가 바뀐 때 */
   at: string;
@@ -36,8 +37,9 @@ export interface Plan {
   differs?: string;
 }
 
-const ROBOT = "boxarm";
-const SMALL = resolve(import.meta.dirname, "../../fixtures/small", ROBOT);
+const GUIDE = "boxarm/boxes";
+const MODEL = "boxarm/model";
+const SMALL = resolve(import.meta.dirname, "../../fixtures/small");
 const only = (folder: string) => join(folder, readdirSync(folder)[0]!);
 
 if (import.meta.main) {
@@ -45,7 +47,14 @@ if (import.meta.main) {
   const text = readFileSync(join(home, "design.json"));
   const print = createHash("sha256").update(text).digest("hex").slice(0, 16);
   if (what === "look") {
-    console.log(JSON.stringify([{ name: ROBOT, print }]));
+    const designs = [
+      { name: GUIDE, print },
+      { name: MODEL, print: "model" },
+    ];
+    console.log(JSON.stringify(designs));
+  } else if (name === MODEL) {
+    cpSync(only(join(SMALL, MODEL)), join(out, "bundle"), { recursive: true });
+    writeFileSync(join(out, "made.json"), JSON.stringify({ print: "model", notes: [] }));
   } else {
     appendFileSync(join(home, "made.log"), `${print}\n`);
     const plan = JSON.parse(text.toString()) as Plan;
@@ -54,9 +63,8 @@ if (import.meta.main) {
       console.error(`Traceback\n${plan.crash}`);
       process.exit(1);
     }
-    for (const place of ["model", "boxes"])
-      cpSync(only(join(SMALL, place)), join(out, name, place), { recursive: true });
-    const file = join(out, name, "boxes", "guide.json");
+    cpSync(only(join(SMALL, GUIDE)), join(out, "bundle"), { recursive: true });
+    const file = join(out, "bundle", "guide.json");
     const guide = JSON.parse(readFileSync(file, "utf8")) as Guide;
     const [bottom, top] = guide.chapters;
     guide.made_at = plan.at;
