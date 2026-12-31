@@ -24,16 +24,21 @@ export interface Code {
 
 const SMALL = resolve(import.meta.dirname, "../../fixtures/small/map");
 
+function stop(reason: string): never {
+  console.error(`Error: …\n    at …\n${reason}`);
+  process.exit(1);
+}
+
 if (import.meta.main) {
   const [home, what, , out] = process.argv.slice(2) as [string, string, string, string];
   const text = readFileSync(join(home, "code.json"));
   const print = createHash("sha256").update(text).digest("hex").slice(0, 16);
   const { commit, at, note, lost, crash } = JSON.parse(text.toString()) as Code;
-  if (lost) throw new Error("fatal: unable to access");
+  if (lost) stop("fatal: unable to access");
   if (what === "look") {
     console.log(JSON.stringify([{ name: "map", print }]));
   } else {
-    if (crash) throw new Error(crash);
+    if (crash) stop(crash);
     const folder = join(out, "bundle");
     cpSync(join(SMALL, readdirSync(SMALL)[0]!), folder, { recursive: true });
     const map = JSON.parse(readFileSync(join(folder, "map.json"), "utf8")) as Whole;

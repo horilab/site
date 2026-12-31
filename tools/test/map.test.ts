@@ -1,6 +1,6 @@
 // 전체 지도 그리기: 작은 레포 둘(진짜 git, 진짜 판 기록)을 그려 무엇이 나오는지 본다. 묶음의 검사는 서버의 것 그대로다.
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { CodeInside, CodeType } from "../../web/src/contract/code";
 import type { Box4, Map as Whole, Point } from "../../web/src/contract/map";
-import { type Given, make } from "../src/map/draw";
+import { type Given, look, make } from "../src/map/draw";
 import { fold } from "../src/map/flow";
 import { lines, wide } from "../src/map/measure";
 import { smallRepos } from "../src/small-repos";
@@ -32,13 +32,15 @@ async function draw(seen: Given = given) {
 }
 
 /** 레포의 파일 하나를 잠깐 고쳐 그린다. 그리고 나면 되돌린다 */
-async function changed(file: string, from: string, to: string) {
+const changed = (file: string, from: string, to: string) => within(file, from, to, () => draw());
+
+async function within<T>(file: string, from: string, to: string, see: () => Promise<T>) {
   const path = join(folder, file);
   const before = readFileSync(path, "utf8");
   expect(before).toContain(from);
   writeFileSync(path, before.replace(from, to));
   try {
-    return await draw();
+    return await see();
   } finally {
     writeFileSync(path, before);
   }
@@ -214,6 +216,17 @@ describe("작은 레포 둘의 지도", () => {
     expect(flow!.rows[0]!.note).toBe("조종권을 받는다");
   });
 
+  it("처음으로 적은 메시지가 여럿이면 끝에서 가장 가까운 것부터 보인다", async () => {
+    const drawn = await changed(
+      "boxgame/docs/architecture.toml",
+      'from = "take_control"',
+      'from = "done"',
+    );
+    expect(drawn.map.flows[0]!.rows.map(({ name }) => name)).toEqual([
+      ...["done", "fk, ik", "Choose", "Chosen"],
+    ]);
+  });
+
   it("같은 것을 그리면 같은 것이 나온다", async () => {
     const again = await draw();
     expect(again.map).toEqual(map);
@@ -290,6 +303,24 @@ describe("적은 것과 코드가 어긋나면 그것만 빼고 그리면서 알
     });
     expect(odd).toEqual([]);
     expect(again.flows).toEqual(map.flows);
+  });
+
+  it("적은 글이 깨지면 어느 파일의 몇째 줄인지 알리고 멈춘다. 지문은 답해서 옛 지도가 그대로인 척하지 않는다", async () => {
+    const line = readFileSync(join(folder, GAME), "utf8").split("\n").indexOf('id = "screen"') + 1;
+    await within(GAME, 'id = "screen"', 'id = "screen', async () => {
+      await expect(draw()).rejects.toThrow(`${GAME} ${line}째 줄: `);
+      expect(await look(given)).toMatch(/^[0-9a-f]{16}$/);
+    });
+  });
+
+  it("못 그린 까닭은 표준 오류의 마지막 줄이다", () => {
+    const { status, stderr } = spawnSync(
+      process.execPath,
+      [join(ROOT, "tools/src/map/draw.ts"), "make"],
+      { encoding: "utf8" },
+    );
+    expect(status).toBe(1);
+    expect(stderr.trim().split(/\r?\n/).at(-1)).toMatch(/^쓰는 법: node draw\.ts look/);
   });
 
   it("상자가 땅에 다 안 들어가면 얼마나 키울지 알리고 멈춘다", async () => {

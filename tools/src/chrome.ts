@@ -16,6 +16,7 @@ const PLACES = [
 ];
 /** 답이 이보다 늦으면 멈춘 것으로 본다 [ms] */
 const PATIENCE = 30_000;
+const LOST = "크롬이 끊겼다";
 
 export interface Window {
   width: number;
@@ -45,12 +46,11 @@ interface Reply {
 export class Chrome {
   readonly #process: ChildProcess;
   readonly #profile: string;
-  readonly #port: string;
+  #port = "";
 
-  private constructor(process: ChildProcess, profile: string, port: string) {
+  private constructor(process: ChildProcess, profile: string) {
     this.#process = process;
     this.#profile = profile;
-    this.#port = port;
   }
 
   static async open(more: string[] = []): Promise<Chrome> {
@@ -66,14 +66,14 @@ export class Chrome {
       ...more,
       "about:blank",
     ];
-    const process = spawn(path, flags, { stdio: "ignore" });
+    const chrome = new Chrome(spawn(path, flags, { stdio: "ignore" }), profile);
     const file = join(profile, "DevToolsActivePort");
     for (let i = 0; i < 100; i++) {
       await sleep(100);
-      const port = existsSync(file) && readFileSync(file, "utf8").split("\n")[0];
-      if (port) return new Chrome(process, profile, port);
+      chrome.#port = (existsSync(file) && readFileSync(file, "utf8").split("\n")[0]) || "";
+      if (chrome.#port) return chrome;
     }
-    process.kill();
+    await chrome.close();
     throw new Error("크롬이 뜨지 않았다");
   }
 
@@ -103,11 +103,19 @@ export class Chrome {
   }
 
   async close(): Promise<void> {
-    const gone = new Promise((done) => this.#process.once("exit", done));
-    this.#process.kill();
-    await gone;
-    // 딸린 프로세스가 프로필을 잠깐 더 쥐고 있다
-    rmSync(this.#profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    const { exitCode, signalCode } = this.#process;
+    // 저 혼자 죽었으면 끝났다는 말이 다시 오지 않는다
+    if (exitCode === null && signalCode === null) {
+      const gone = new Promise((done) => this.#process.once("exit", done));
+      this.#process.kill();
+      await gone;
+    }
+    // 딸린 프로세스가 프로필을 잠깐 더 쥐고 있다. 죽은 크롬의 것은 더 오래 쥐고 있어 못 지울 때가 있다: 나중에 치운다 (follow.ts)
+    try {
+      rmSync(this.#profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch {
+      // 임시 폴더에 남는다
+    }
   }
 }
 
@@ -127,6 +135,13 @@ export class Page {
       if (reply.id !== undefined) this.#waiting.get(reply.id)?.(reply);
       else this.#hear(reply);
     };
+    socket.onclose = () => {
+      for (const answer of [...this.#waiting.values()]) answer({ error: { message: LOST } });
+    };
+  }
+
+  get #lost(): boolean {
+    return this.#socket.readyState !== WebSocket.OPEN;
   }
 
   async close(): Promise<void> {
@@ -136,6 +151,7 @@ export class Page {
 
   /** 원격 조종 말 하나 */
   send(method: string, params: object = {}): Promise<Record<string, unknown>> {
+    if (this.#lost) return Promise.reject(new Error(`${method}: ${LOST}`));
     const id = ++this.#count;
     return new Promise((done, failed) => {
       const finish = () => {
@@ -156,9 +172,9 @@ export class Page {
   }
 
   /** 주소를 열고, 이 식이 참이 될 때까지 기다린다 */
-  async open(url: string, until: string): Promise<void> {
+  async open(url: string, until: string, patience?: number): Promise<void> {
     await this.send("Page.navigate", { url });
-    await this.until(until);
+    await this.until(until, patience);
   }
 
   /** 쪽에서 식을 셈한 값 */
@@ -175,12 +191,13 @@ export class Page {
   /** 식이 참이 될 때까지 기다린다 */
   async until(expression: string, patience = 15_000): Promise<void> {
     const end = Date.now() + patience;
-    while (Date.now() < end) {
+    while (Date.now() < end && !this.#lost) {
       // 새 쪽이 열리는 동안에는 셈할 곳이 없다
       if (await this.run<boolean>(`!!(${expression})`).catch(() => false)) return;
       await sleep(50);
     }
-    throw new Error(`기다려도 참이 되지 않는다: ${expression}\n${this.faults.join("\n")}`);
+    const why = this.#lost ? LOST : "기다려도 참이 되지 않는다";
+    throw new Error([`${why}: ${expression}`, ...this.faults].join("\n"));
   }
 
   /** 지금 화면이나 그 한 네모. 화질(0 ~ 100)을 주면 WebP이고, 주지 않으면 PNG다 */

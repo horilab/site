@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
-import { parse } from "smol-toml";
+import { parse, TomlError } from "smol-toml";
 
 import type { Box4, Link, Place, Point, Program, System } from "../../../web/src/contract/map.ts";
 import { SYSTEM } from "../../../web/src/map/logic/sizes.ts";
@@ -55,17 +55,28 @@ const GAP = 12;
 const LANE = 26;
 
 /** 레포마다 사람이 적는 것 */
-export const ARCHITECTURE = "docs/architecture.toml";
+const ARCHITECTURE = "docs/architecture.toml";
+
+/** 레포가 적은 것. 글이 깨졌으면 어느 파일의 몇째 줄인지 알린다 */
+export function written({ id, folder }: Pick<Repo, "id" | "folder">): object {
+  const file = join(folder, ARCHITECTURE);
+  if (!existsSync(file)) return {};
+  try {
+    return parse(readFileSync(file, "utf8"));
+  } catch (error) {
+    if (!(error instanceof TomlError)) throw error;
+    const [what] = error.message.split("\n");
+    throw new Error(`${id}/${ARCHITECTURE} ${error.line}째 줄: ${what}`, { cause: error });
+  }
+}
 
 export const readGround = (file: string) => parse(readFileSync(file, "utf8")) as unknown as Ground;
 
 export function system(ground: Ground, repos: Repo[], packages: Package[]): Drawn {
   const odd: string[] = [];
   const told = repos.flatMap((repo) => {
-    const file = join(repo.folder, ARCHITECTURE);
-    if (!existsSync(file)) return [];
-    const { program = [] } = parse(readFileSync(file, "utf8")) as { program?: Told[] };
-    return (program as Told[]).map((one) => ({ ...one, repo }));
+    const { program = [] } = written(repo) as { program?: Told[] };
+    return program.map((one) => ({ ...one, repo }));
   });
   const known = told.filter((one, i) => {
     const place = ground.place.find(({ id }) => id === one.place);

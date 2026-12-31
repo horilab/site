@@ -3,7 +3,8 @@
 // 설계 프로그램과 지도 프로그램은 가짜(fake-design.ts, fake-map.ts)이고, NAS는 이 PC의 폴더다. 검사, 정지 그림, 올리기(rclone)는
 // 진짜다.
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   existsSync,
   mkdirSync,
@@ -11,16 +12,18 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GuideEntry, Index, MapEntry } from "../../web/src/contract/index";
-import { Follow } from "../src/follow";
+import { Follow, sweep, turn } from "../src/follow";
 import type { Plan } from "./fake-design";
 import type { Code } from "./fake-map";
 
@@ -112,16 +115,20 @@ describe.skipIf(!has)("설계를 따라가기", () => {
   });
 
   it.each([
-    ["프로그램이 멈추면", { crash: "SyntaxError: s2_j3.py 40줄" }, "SyntaxError: s2_j3.py 40줄"],
-    ["묶음이 틀리면", { broken: true }, "nothing"],
-    ["단계가 말없이 사라지면", { gone: "lid-screw" }, "lid-screw"],
+    [
+      "프로그램이 멈추면",
+      { crash: "KeyError: 'J3'\ns2_j3.py 40째 줄: KeyError: 'J3'" },
+      /^s2_j3\.py 40째 줄: KeyError: 'J3'$/,
+    ],
+    ["묶음이 틀리면", { broken: true }, /nothing/],
+    ["단계가 말없이 사라지면", { gone: "lid-screw" }, /lid-screw/],
   ])("%s 앞 판이 남고 까닭을 알린다", async (_, wrong, reason) => {
     const before = seen();
     plan({ at: DAY(4), ...wrong });
     await follow();
     const { now, state } = seen();
     expect(now).toEqual(before.now);
-    expect(state.kind === "differs" && state.reason).toContain(reason);
+    expect(state.kind === "differs" && state.reason).toMatch(reason);
     // 설계가 그대로면 되풀이하지 않고, 때가 되면 한 번 더 해 본다
     const tried = made();
     await follow();
@@ -205,12 +212,12 @@ describe.skipIf(!has)("설계를 따라가기", () => {
 
     it("그리지 못하면 앞 지도가 남고 까닭을 알린다. 가이드는 그대로 간다", async () => {
       const before = map();
-      code({ commit: "ddddddd", at: DAY(4), crash: "SyntaxError: architecture.toml 3줄" });
+      code({ commit: "ddddddd", at: DAY(4), crash: "architecture.toml 3째 줄: 틀렸다" });
       plan({ at: DAY(8), prints: { "lid-screw": "00000000000000dd" } });
       await follow();
       const { now, state } = map();
       expect(now).toEqual(before.now);
-      expect(state.kind === "differs" && state.reason).toContain("architecture.toml 3줄");
+      expect(state).toEqual({ kind: "differs", reason: "architecture.toml 3째 줄: 틀렸다" });
       expect(seen().state).toEqual({ kind: "same" });
       expect(Date.parse(seen().now.made_at)).toBe(Date.parse(DAY(8)));
     });
@@ -225,4 +232,46 @@ describe.skipIf(!has)("설계를 따라가기", () => {
       expect(Date.parse(seen().now.made_at)).toBe(Date.parse(DAY(9)));
     });
   });
+});
+
+it("도중에 끊긴 일이 임시 폴더에 남긴 것은 하루 뒤에 치운다", () => {
+  const folder = mkdtempSync(join(tmpdir(), "site-sweep-test-"));
+  const old = Date.now() / 1000 - 25 * 3600;
+  for (const name of ["site-chrome-AAAAAA", "site-dist-BBBBBB", "site-packages-CCCCCC", "other"]) {
+    mkdirSync(join(folder, name));
+    writeFileSync(join(folder, name, "file"), "");
+    utimesSync(join(folder, name), old, old);
+  }
+  mkdirSync(join(folder, "site-chrome-DDDDDD"));
+  sweep(folder);
+  expect(readdirSync(folder).sort()).toEqual([
+    "other",
+    "site-chrome-DDDDDD",
+    "site-packages-CCCCCC",
+  ]);
+  rmSync(folder, { recursive: true });
+});
+
+it("한 번에 하나만 돈다. 앞의 것이 너무 오래 끝나지 않으면 딸린 것까지 끊고 다음이 잇는다", async () => {
+  const name = `site-test-${process.pid}`;
+  const folder = mkdtempSync(join(tmpdir(), "site-turn-test-"));
+  const note = join(folder, "running.json");
+  const code = pathToFileURL(resolve(import.meta.dirname, "../src/follow.ts")).href;
+  // 자물쇠를 쥔 채 딸린 프로그램 하나와 함께 멈춰 있다
+  const stay = `
+    import { spawn } from "node:child_process";
+    const { turn } = await import(${JSON.stringify(code)});
+    await turn(${JSON.stringify(name)}, ${JSON.stringify(note)});
+    const own = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+    console.log(own.pid);
+    setInterval(() => {}, 1000);`;
+  const stayer = spawn(process.execPath, ["--input-type=module", "-e", stay]);
+  const [own] = (await once(stayer.stdout, "data")) as [Buffer];
+
+  expect(await turn(name, note)).toBe("busy");
+  expect(stayer.exitCode).toBeNull();
+  expect(await turn(name, note, 0)).toBe("stuck");
+  await vi.waitFor(() => expect(() => process.kill(Number(own), 0)).toThrow());
+  expect(await turn(name, note)).toBe("mine");
+  rmSync(folder, { recursive: true });
 });

@@ -21,7 +21,7 @@ export interface FlowTold {
   note: string;
   /** 판의 종류: 판 폴더 이름에서 날짜 뒤 (예: `real-game`) */
   record: string;
-  /** 처음과 끝의 메시지 이름 */
+  /** 처음과 끝의 메시지 이름. 처음이 여럿이면 끝에서 가장 가까운 것이다 */
   from: string;
   to: string;
   /** 그 앞뒤로 더 보이는 줄 */
@@ -185,9 +185,10 @@ export function flow(
   speaker: (name: string) => string | undefined,
   noteOf: (name: string) => string,
 ): Flow | null {
-  const from = beats.findIndex(({ name }) => name === told.from);
-  const to = beats.findIndex(({ name }, i) => i > from && name === told.to);
-  if (from < 0 || to < 0) return null;
+  const begun = beats.findIndex(({ name }) => name === told.from);
+  const to = beats.findIndex(({ name }, i) => i > begun && name === told.to);
+  if (begun < 0 || to < 0) return null;
+  const from = beats.findLastIndex(({ name }, i) => i < to && name === told.from);
   const first = Math.max(0, from - (told.before ?? 0));
   const last = Math.min(beats.length - 1, to + (told.after ?? 0));
   const lanes: string[] = [];

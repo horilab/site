@@ -13,8 +13,6 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
-import { parse } from "smol-toml";
-
 import type { CodeInside } from "../../../web/src/contract/code.ts";
 import type { Flow, Map as Whole, Package as Shown } from "../../../web/src/contract/map.ts";
 import { nowIn } from "../shelf.ts";
@@ -25,7 +23,7 @@ import { overview } from "./overview.ts";
 import { type CodePackage, readPackage, relate } from "./relate.ts";
 import { git, pageOf, pull } from "./repos.ts";
 import { packagesOf, readRepo, type Repo } from "./source.ts";
-import { ARCHITECTURE, type Drawn, type Ground, readGround, system } from "./system.ts";
+import { type Drawn, type Ground, readGround, system, written } from "./system.ts";
 import { Reader } from "./types.ts";
 
 /** server/src/types/map.rs의 MAP_FORMAT */
@@ -53,21 +51,29 @@ interface Told {
 }
 
 function flowsOf(repo: Repo): Told {
-  const file = join(repo.folder, ARCHITECTURE);
-  const told = (existsSync(file) ? parse(readFileSync(file, "utf8")) : {}) as {
+  const { flow = [], messages } = written(repo) as {
     flow?: FlowTold[];
     messages?: Partial<Known>;
   };
-  return { repo, flows: told.flow ?? [], known: { steps: {}, sums: [], ...told.messages } };
+  return { repo, flows: flow, known: { steps: {}, sums: [], ...messages } };
+}
+
+/** 지문에 넣을 흐름. 적은 글이 깨졌어도 지문은 답한다: 까닭은 그릴 때 알린다 */
+function flowsIn(repo: Pick<Repo, "id" | "folder">): FlowTold[] {
+  try {
+    return flowsOf(repo as Repo).flows;
+  } catch {
+    return [];
+  }
 }
 
 /** 무엇이 바뀌면 다시 그리나: 레포의 커밋, 흐름을 뽑을 기록, 그리는 코드 */
-async function look({ folders, records }: Given): Promise<string> {
+export async function look({ folders, records }: Given): Promise<string> {
   const hash = createHash("sha256");
   for (const [id, folder] of folders) {
     hash.update(`${id} ${await git(folder, "rev-parse", "HEAD")}\n`);
-    const { flows } = flowsOf({ folder } as Repo);
-    for (const { record } of flows) hash.update(`${record} ${newest(records, record) ?? ""}\n`);
+    for (const { record } of flowsIn({ id, folder }))
+      hash.update(`${record} ${newest(records, record) ?? ""}\n`);
   }
   for (const file of [
     GROUND,
@@ -209,9 +215,7 @@ async function given(own: [string, string][] = []): Promise<Given> {
   };
 }
 
-if (import.meta.main) {
-  if (existsSync(SETTINGS)) process.loadEnvFile(SETTINGS);
-  const [what, first, second, ...rest] = process.argv.slice(2);
+async function main([what, first, second, ...rest]: string[]): Promise<void> {
   if (what === "look") {
     console.log(JSON.stringify([{ name: PLACE, print: await look(await given()) }]));
   } else if (what === "make" && first === PLACE && second) {
@@ -228,5 +232,17 @@ if (import.meta.main) {
     throw new Error(
       `쓰는 법: node ${basename(import.meta.filename)} look | make map <폴더> | from <폴더> <레포>=<폴더> …`,
     );
+  }
+}
+
+if (import.meta.main) {
+  if (existsSync(SETTINGS)) process.loadEnvFile(SETTINGS);
+  try {
+    await main(process.argv.slice(2));
+  } catch (error) {
+    // 까닭은 표준 오류의 마지막 줄에 적는다 (follow.ts). Node는 던진 오류 뒤에 부른 자리와 판 번호를 더 적는다
+    console.error(error);
+    console.error(String(error).replace(/^Error: /, ""));
+    process.exitCode = 1;
   }
 }

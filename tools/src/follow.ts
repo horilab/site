@@ -11,7 +11,8 @@
 //
 //     <프로그램> look                  자리마다의 지문. 표준 출력에 JSON 한 줄: [{"name": "<자리>", "print": "<지문>"}]
 //     <프로그램> make <자리> <빈 폴더>    <폴더>/bundle/에 묶음을, 끝에 <폴더>/made.json을 쓴다 (Made)
-//                                     끝나는 값: 0 만들었다 / 3 만드는 동안 설계가 또 바뀌었다 / 그 밖 못 만들었다
+//                                     끝나는 값: 0 만들었다 / 3 만드는 동안 설계가 또 바뀌었다 / 그 밖 못 만들었다.
+//                                     못 만들었으면 표준 오류의 마지막 줄이 까닭이고, 화면에 그대로 나온다
 //
 // 자리는 선반의 <로봇>/<model이나 가이드>나 map이다. 하나가 깨져도 나머지는 간다. 앞에 적힌 것부터 만든다.
 //
@@ -21,7 +22,7 @@
 // 자리는 레포 밖의 파일 ~/horilab-site.env에 둔다 (올리는 자리는 upload.ts):
 //     SITE_DESIGN=<프로그램과 인자>  SITE_HOME=<bundles/, stills/, follow.json이 놓이는 폴더>
 
-import { type ChildProcess, execFile, spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
@@ -101,6 +102,8 @@ export interface Settings {
 
 /** 만드는 데 이보다 오래 걸리면 멈춘 것이다 [ms] */
 const LONGEST = 40 * 60_000;
+/** 한 번 도는 데 이보다 오래 걸리면 어딘가에 걸린 것이다 [ms]. 걸리지 않으면 10분쯤이고, PC가 바빠 열 배가 늦어도 이 안이다 */
+const STUCK = 3 * 3_600_000;
 /** 만드는 동안 설계가 또 바뀌었다 */
 const MOVED = 3;
 /** 프로그램이 하는 말을 한글 그대로, 말하는 그때 받는다 (Python은 파이프에 쓸 때 모아 두었다 낸다) */
@@ -180,10 +183,10 @@ export class Follow {
     const { name } = design;
     const before = this.#memory.designs[name];
     const out = mkdtempSync(join(tmpdir(), "site-follow-"));
-    this.#say(`${name}: 설계가 바뀌어 새 판을 만든다`);
+    this.#say(`${name}: 바뀌어 새 판을 만든다`);
     try {
       if (!(await this.#ran(design, out))) {
-        this.#say(`${name}: 만드는 동안 설계가 또 바뀌었다`);
+        this.#say(`${name}: 만드는 동안 또 바뀌었다`);
         return;
       }
       const { print, notes, differs } = JSON.parse(
@@ -232,12 +235,12 @@ export class Follow {
         // 다 만들고 끝나는 참이면 지문은 새로 적힌 것이다
         if (!now || now === print || existsSync(join(out, "made.json"))) return;
         stopped ??= "moved";
-        kill(child);
+        void kill(child.pid!);
       });
     }, this.#settle);
     const limit = setTimeout(() => {
       stopped ??= "late";
-      kill(child);
+      void kill(child.pid!);
     }, LONGEST);
     const code = await new Promise<number | null>((done, failed) => {
       child.once("error", failed);
@@ -348,28 +351,57 @@ const modelOf = (place: string) => `${place.split("/")[0]}/${MODEL}`;
 
 /** 길게 늘어놓은 까닭에서 읽을 한 줄: 마지막에 난 오류. Node는 그 뒤에 부른 자리와 제 판을 더 적는다 */
 function tail(error: unknown): string {
-  const lines = (error instanceof Error ? error.message : String(error)).trim().split(/\r?\n/);
-  return lines.findLast((line) => /^[\w.]*Error\b/.test(line)) ?? lines.at(-1)!;
+  const text = error instanceof Error ? error.message : String(error);
+  return text.trim().split(/\r?\n/).at(-1)!;
 }
 
 /** 딸린 프로세스까지 모두 멈춘다 */
-function kill(child: ChildProcess): void {
+async function kill(pid: number): Promise<void> {
   if (process.platform === "win32")
-    execFile("taskkill", ["/T", "/F", "/PID", String(child.pid)], { windowsHide: true }, () => {
-      // 이미 끝났으면 멈출 것이 없다
-    });
-  else child.kill("SIGKILL");
+    await promisify(execFile)("taskkill", ["/T", "/F", "/PID", String(pid)], {
+      windowsHide: true,
+    }).catch(() => undefined); // 이미 끝났으면 멈출 것이 없다
+  else process.kill(pid, "SIGKILL");
 }
 
-/** 둘이 같이 돌지 않게 한다. 프로세스가 죽으면 저절로 풀린다 */
-export async function alone(name: string): Promise<boolean> {
+/**
+ * 한 번에 하나만 돈다. 프로세스가 죽으면 자물쇠는 저절로 풀린다. 앞의 것이 STUCK이 지나도 끝나지 않았으면 끊는다: 작업 스케줄러가 끊으면
+ * 겉의 conhost만 끝나고 안의 것은 자물쇠를 쥔 채 남는다
+ */
+export async function turn(
+  name: string,
+  note: string,
+  longest = STUCK,
+): Promise<"mine" | "busy" | "stuck"> {
   const lock = createServer();
-  const taken = new Promise<boolean>((done) => {
+  const taken = await new Promise<boolean>((done) => {
     lock.once("error", () => done(false));
     lock.listen(`\\\\.\\pipe\\${name}`, () => done(true));
   });
   lock.unref();
-  return taken;
+  if (taken) {
+    writeFileSync(note, JSON.stringify({ pid: process.pid, at: Date.now() }));
+    return "mine";
+  }
+  if (!existsSync(note)) return "busy";
+  const { pid, at } = JSON.parse(readFileSync(note, "utf8")) as { pid: number; at: number };
+  if (Date.now() - at < longest) return "busy";
+  await kill(pid);
+  return "stuck";
+}
+
+/** 도중에 끊긴 일이 임시 폴더에 남긴 것을 치운다. 하루가 지난 것은 아무도 쓰지 않는다 */
+export function sweep(folder = tmpdir()): void {
+  const day = Date.now() - 24 * 3_600_000;
+  for (const name of readdirSync(folder)) {
+    if (!/^site-(chrome|dist|follow|nas|shelf|upload)-/.test(name)) continue;
+    const path = join(folder, name);
+    try {
+      if (statSync(path).mtimeMs < day) rmSync(path, { recursive: true, force: true });
+    } catch {
+      // 누가 쥐고 있으면 다음에 치운다
+    }
+  }
 }
 
 /** 화면이 없는 곳에서 도므로 하는 일을 파일에 남긴다. 커지면 앞의 것 하나만 둔다 */
@@ -389,7 +421,7 @@ if (import.meta.main) {
     await (what === "install" ? install() : remove());
   } else if (what) {
     throw new Error("쓰는 법: node tools/src/follow.ts [install | remove]");
-  } else if (await alone("horilab-site-follow")) {
+  } else {
     settings();
     const { SITE_DESIGN, SITE_HOME, LOCALAPPDATA = homedir() } = process.env;
     if (!SITE_DESIGN || !SITE_HOME)
@@ -397,9 +429,13 @@ if (import.meta.main) {
     const folder = join(LOCALAPPDATA, "horilab");
     mkdirSync(folder, { recursive: true });
     const say = logger(join(folder, "site-follow.log"));
+    const mine = await turn("horilab-site-follow", join(folder, "site-follow.running"));
+    if (mine === "stuck") say("앞의 일이 세 시간이 지나도 끝나지 않아 끊었다. 다음에 이어 한다");
+    if (mine !== "mine") process.exit();
     // PC를 쓰는 일에 자리를 내준다. 부르는 프로그램들도 이것을 물려받는다
     setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
     try {
+      sweep();
       const { update } = await import("./task.ts");
       // 새 코드를 못 받아도 하던 일은 한다
       const fresh = await update().catch((error: unknown) => {
