@@ -30,7 +30,7 @@ export function install(): void {
     $do = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument '--headless "${process.execPath}" "${script}"' -WorkingDirectory '${HOME}'
     $when = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes ${EVERY})
     $how = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan)
-    $who = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
+    $who = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
     Register-ScheduledTask -TaskName '${NAME}' -Description '설계가 바뀌면 조립 가이드를 새로 만들어 올린다 (horilab/site)' -Action $do -Trigger $when -Settings $how -Principal $who -Force | Out-Null`);
   console.log(
     `${EVERY}분마다 본다 (작업 스케줄러 ${NAME}). 하는 일은 %LOCALAPPDATA%\\horilab\\site-follow.log`,
@@ -42,7 +42,7 @@ export function remove(): void {
 }
 
 function powershell(text: string): void {
-  const script = `$ErrorActionPreference = 'Stop'; ${text}`;
+  const script = `$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; ${text}`;
   const encoded = Buffer.from(script, "utf16le").toString("base64");
   const args = ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded];
   run("powershell", args, existsSync(HOME) ? HOME : homedir());
