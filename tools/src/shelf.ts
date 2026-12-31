@@ -2,6 +2,7 @@
 //
 //     <선반>/index.json                          지금 판을 가리키는 표
 //     <선반>/<로봇>/<model이나 가이드>/<지문>/      판
+//     <선반>/map/<지문>/                         전체 지도의 판
 //
 // 지금 판은 설계가 가장 나중에 바뀐 것이다 (server/src/bundle/shelf.rs). 옮기고 치우는 일은 옆(<선반>.new)에서 하고 이름만
 // 바꾸므로, 도중에 PC가 꺼져도 반만 놓인 판이 없다.
@@ -52,17 +53,28 @@ export function writeIndex(shelf: string, index: Index): void {
   renameSync(`${path}.new`, path);
 }
 
-/** 이 자리의 지금 판 폴더. 아직 없으면 null이다. place는 `<로봇>/<model이나 가이드>` */
+/** 자리의 이름은 `<로봇>/model`, `<로봇>/<가이드>`, `map`이다 */
+export type Kind = "model" | "guide" | "map";
+export const kindOf = (place: string): Kind =>
+  place === "map" ? "map" : place.endsWith("/model") ? "model" : "guide";
+
+/** 자리마다의 지금 판의 지문 */
+export const editions = ({ robots, map }: Index): { place: string; print: string }[] => [
+  ...robots.flatMap(({ id, model, guides }) => [
+    { place: `${id}/model`, print: model.print },
+    ...guides.map((guide) => ({ place: `${id}/${guide.id}`, print: guide.now.print })),
+  ]),
+  ...(map ? [{ place: "map", print: map.now.print }] : []),
+];
+
+/** 이 자리의 지금 판 폴더. 아직 없으면 null이다 */
 export function nowIn(shelf: string, place: string): string | null {
   if (!existsSync(join(shelf, "index.json"))) return null;
-  const [id, name] = place.split("/");
-  const robot = readIndex(shelf).robots.find((one) => one.id === id);
-  const edition =
-    name === "model" ? robot?.model : robot?.guides.find((guide) => guide.id === name)?.now;
-  return edition ? join(shelf, place, edition.print) : null;
+  const now = editions(readIndex(shelf)).find((one) => one.place === place);
+  return now ? join(shelf, place, now.print) : null;
 }
 
-/** 두 판이 같은가. 설계가 바뀐 때만 다른 것은 같은 판이다: 형상에 닿지 않는 고침(주석, 만드는 코드)에 새 판을 내지 않는다 */
+/** 두 판이 같은가. 바뀐 때(지도면 본 커밋도)만 다른 것은 같은 판이다: 보이는 것에 닿지 않는 고침에 새 판을 내지 않는다 */
 export function same(one: string, other: string): boolean {
   const names = readdirSync(one).sort();
   if (names.join() !== readdirSync(other).sort().join()) return false;
@@ -70,7 +82,7 @@ export function same(one: string, other: string): boolean {
     const data = readFileSync(join(folder, name));
     if (!name.endsWith(".json")) return data;
     const told = JSON.parse(data.toString()) as Record<string, unknown>;
-    return Buffer.from(JSON.stringify({ ...told, made_at: null }));
+    return Buffer.from(JSON.stringify({ ...told, made_at: null, repos: null }));
   };
   return names.every((name) => plain(one, name).equals(plain(other, name)));
 }
@@ -108,7 +120,9 @@ function aside(shelf: string): string {
 
 /** 이 판의 설계가 바뀐 때 [ms] */
 function madeAt(folder: string): number {
-  const file = ["guide.json", "model.json"].map((name) => join(folder, name)).find(existsSync);
+  const file = ["guide.json", "model.json", "map.json"]
+    .map((name) => join(folder, name))
+    .find(existsSync);
   const { made_at } = JSON.parse(readFileSync(file!, "utf8")) as { made_at: string };
   return Date.parse(made_at);
 }

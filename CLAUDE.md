@@ -18,6 +18,7 @@ site: GitHub 조직 horilab의 내부 페이지(메인, 조립 가이드, 전체
 - **타입은 한 줄기다**: `server/src/types/` → `schema/` → `web/src/contract/`. 뒤의 둘은 손으로 고치지 않고 `corepack pnpm types`로 뽑는다. 꼴을 바꾸면 꼴의 번호를 올리고, 묶음을 만드는 쪽(로봇의 설계 쪽)도 같은 날 맞춘다.
 - **넣지 않는 것** (공개 레포다): IP, MAC, 도메인, 계정 이름, 열쇠, 기기 모델 이름, 로봇의 3D와 단계, 사진, 시안과 견주는 그림. 그런 값은 NAS와 PC의 `.env`에만 둔다. 시험은 `fixtures/small/`의 상자 다섯으로 한다.
 - NAS에 올리는 일(이름, 컨테이너, MCP 등록)도 묻지 않고 한다 (사용자, 2026-12-31). 앞뒤로 CVAT와 학습 파이프라인이 도는지 보고, 되돌릴 길을 먼저 마련하고, 끝나면 주소를 알려 사용자가 확인한다. 시험은 NAS의 진짜 기록과 사용자의 Claude 설정을 건드리지 않는다.
+- **전체 지도에 손으로 적는 것은 코드에 없는 것뿐이다**: 무엇이 어느 기기에서 도는지, 무엇과 이어지는지, 어떤 흐름을 보일지 (레포마다의 `docs/architecture.toml`). 도는 프로그램을 더하거나 옮기면 같은 커밋에서 고친다. 고치지 않으면 지도에 어긋난 곳으로 나온다.
 - 같은 곳에서 두 번 막히면 고침을 덧붙이지 않고 멈춰 다른 길을 낸다.
 
 ## 자주 쓰는 명령
@@ -34,4 +35,6 @@ site: GitHub 조직 horilab의 내부 페이지(메인, 조립 가이드, 전체
 - 묶음 검사와 지문: `cargo run --release -- check <폴더> [--before <앞 판>]`, `cargo run --release -- print <폴더>`
 - 화면 띄우기: 고치면서 볼 때는 `corepack pnpm dev` (http://127.0.0.1:5180), 만든 화면을 볼 때는 `corepack pnpm build` 뒤 `corepack pnpm preview` (http://127.0.0.1:5181). 속도는 만든 화면으로 잰다. 묶음은 환경 변수 `SITE_BUNDLES`의 폴더에서 읽고, 없으면 `build/bundles`에서 읽는다. 저장 서버에 이으려면 `SITE_SERVER`에 주소를 적는다. 없으면 꺼진 때의 모습이다
 - 단계마다 정지 그림 찍기: `node tools/src/stills.ts <선반> <로봇>/<가이드> <나갈 폴더>` (Claude가 폰 사진과 견주는 그림이다)
+- 설계와 코드 따라가기: `node tools/src/follow.ts install`이 2분마다 보게 건다 (로그인해 있는 동안, 창 없이). 돌리는 것은 홈 폴더에 따로 받은 `~/site`라 올린 코드만 돌고, 새 코드가 올라오면 스스로 받는다. 기록은 `%LOCALAPPDATA%\horilab\site-follow.log`, 막힌 까닭은 화면과 Claude의 `notes`에도 나온다. 그만 볼 때는 `remove`
+- 전체 지도를 고치는 중인 코드로 그려 보기: `node tools/src/map/draw.ts from <빈 폴더> <레포>=<폴더> …` (적지 않은 레포는 GitHub의 것). 어긋난 곳을 한 줄씩 알려 준다. 화면으로 보려면 `<선반>/map/<지문>/`에 놓고 `cargo run -- index <선반>`
 - 화면의 시험은 셈만 보는 것(`web/test`)과 진짜 크롬으로 보는 것(`web/e2e`)이 있고 `corepack pnpm test`가 둘 다 돌린다. 크롬은 PC에 깔린 것을 창 없이 쓴다 (다른 자리에 있으면 환경 변수 `CHROME`)

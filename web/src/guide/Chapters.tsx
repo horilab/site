@@ -5,7 +5,7 @@ import { CHECK } from "../ui/glyphs";
 import { Go } from "../ui/Go";
 import { Icon } from "../ui/Icon";
 import { useSteps } from "../ui/steps";
-import { useKeys } from "./keys";
+import { useKeys } from "../ui/keys";
 import { countIn, type Walk } from "./logic/walk";
 
 interface ChaptersProps {

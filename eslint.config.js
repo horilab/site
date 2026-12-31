@@ -52,6 +52,12 @@ const FOLDERS = {
     why: "메인은 다른 화면을 부르지 않는다",
   },
   "home/logic": LOGIC,
+  map: {
+    ours: ["contract", "data", "ui"],
+    never: [],
+    why: "전체 지도는 다른 화면도 3D도 부르지 않는다: 그림은 HTML과 SVG다",
+  },
+  "map/logic": LOGIC,
   data: {
     ours: ["contract"],
     never: REACT,
@@ -63,7 +69,7 @@ const FOLDERS = {
     why: "ui는 단추와 글꼴과 색만 맡는다: 통신과 3D를 모른다",
   },
   app: {
-    ours: ["contract", "guide", "home", "data", "ui"],
+    ours: ["contract", "guide", "home", "map", "data", "ui"],
     never: [],
     why: "app은 주소와 화면 바꾸기만 한다: 셈과 그리기는 다른 폴더가 한다",
   },

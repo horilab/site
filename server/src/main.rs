@@ -12,7 +12,7 @@ use std::fs;
 use std::path::Path;
 use std::process::ExitCode;
 
-use site_server::bundle::{self, Fault, guide, model, shelf};
+use site_server::bundle::{self, Fault, guide, map, model, shelf};
 use site_server::serve::{self, Settings};
 use site_server::types;
 
@@ -65,6 +65,16 @@ fn check(folder: &str, before: Option<&str>) -> Result<(), String> {
             model.title,
             model.pieces.len(),
             model.joints.len()
+        );
+        return Ok(());
+    }
+    if Path::new(folder).join(map::MAP_FILE).exists() {
+        let map = map::check(Path::new(folder)).map_err(|faults| wrong(folder, faults))?;
+        println!(
+            "{folder}: 전체 지도 프로그램 {}, 꾸러미 {}, 흐름 {}",
+            map.system.programs.len(),
+            map.code.packages.len(),
+            map.flows.len()
         );
         return Ok(());
     }

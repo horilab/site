@@ -5,7 +5,8 @@ import { Route, Switch } from "wouter";
 import { useIndex } from "../data/bundle";
 import { Guide } from "../guide/Guide";
 import { Home } from "../home/Home";
-import { GUIDE, HOME } from "../ui/address";
+import { Atlas } from "../map/Atlas";
+import { GUIDE, HOME, MAP_AT } from "../ui/address";
 import { Missing } from "../ui/Missing";
 
 export function App() {
@@ -15,6 +16,9 @@ export function App() {
     <Switch>
       <Route path={HOME}>
         <Home index={index} />
+      </Route>
+      <Route path={MAP_AT}>
+        <Atlas index={index} />
       </Route>
       <Route path={GUIDE}>
         <Guide index={index} />

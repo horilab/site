@@ -29,7 +29,7 @@ import { Icon } from "../ui/Icon";
 import { Answer } from "./Answer";
 import { Bench } from "./bench";
 import { Chapters } from "./Chapters";
-import { useKeys } from "./keys";
+import { useKeys } from "../ui/keys";
 import { Line } from "./Line";
 import { walkOf } from "./logic/walk";
 import { Memo } from "./Memo";

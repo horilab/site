@@ -12,7 +12,7 @@ const ROOT = resolve(import.meta.dirname, "../..");
 const SCHEMA = join(ROOT, "schema");
 export const CONTRACT = join(ROOT, "web/src/contract");
 /** 정의 파일의 이름 (server/src/types/mod.rs의 schemas) */
-export const NAMES = ["guide", "model", "index", "api"] as const;
+export const NAMES = ["guide", "model", "map", "code", "index", "api"] as const;
 
 const BANNER = `// 뽑은 파일이다. 고치지 않는다: 원본은 server/src/types이고, \`corepack pnpm types\`로 다시 만든다.`;
 

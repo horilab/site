@@ -1,6 +1,7 @@
 // 설계를 따라가기: 바뀌면 저절로 새 판이 올라가고, 깨지면 앞 판이 남고 다르다고 알린다.
 //
-// 설계 프로그램은 가짜(fake-design.ts)이고, NAS는 이 PC의 폴더다. 검사, 정지 그림, 올리기(rclone)는 진짜다.
+// 설계 프로그램과 지도 프로그램은 가짜(fake-design.ts, fake-map.ts)이고, NAS는 이 PC의 폴더다. 검사, 정지 그림, 올리기(rclone)는
+// 진짜다.
 
 import { execFileSync } from "node:child_process";
 import {
@@ -18,11 +19,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { GuideEntry, Index } from "../../web/src/contract/index";
+import type { GuideEntry, Index, MapEntry } from "../../web/src/contract/index";
 import { Follow } from "../src/follow";
 import type { Plan } from "./fake-design";
+import type { Code } from "./fake-map";
 
-const FAKE = resolve(import.meta.dirname, "fake-design.ts");
+const FAKES = ["fake-design.ts", "fake-map.ts"].map((name) => resolve(import.meta.dirname, name));
 const SETTLE = 300;
 const DAY = (day: number) => `2027-01-0${day}T09:00:00+09:00`;
 
@@ -53,22 +55,23 @@ describe.skipIf(!has)("설계를 따라가기", () => {
     // 읽어 온 설정은 이 PC의 진짜 것이다. 시험은 임시 폴더에만 올린다
     process.env.SITE_NAS = nas;
     delete process.env.RCLONE_CONFIG;
+    code({ commit: "aaaaaaa", at: DAY(1) });
   });
   beforeEach(() => void said.splice(0));
   afterAll(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
 
   const plan = (plan: Plan) => writeFileSync(join(design, "design.json"), JSON.stringify(plan));
+  const code = (code: Code) => writeFileSync(join(design, "code.json"), JSON.stringify(code));
   const follow = () =>
     new Follow({
-      program: [process.execPath, FAKE, design],
+      programs: FAKES.map((fake) => [process.execPath, fake, design]),
       ...{ home, settle: SETTLE, say: (line: string) => said.push(line) },
     }).run();
   const made = () => readFileSync(join(design, "made.log"), "utf8").trim().split("\n").length;
-  /** NAS에 올라가 있는 표의 가이드 */
-  const seen = (): GuideEntry => {
-    const index = JSON.parse(readFileSync(join(nas, "bundles/index.json"), "utf8")) as Index;
-    return index.robots[0]!.guides[0]!;
-  };
+  /** NAS에 올라가 있는 표 */
+  const index = () => JSON.parse(readFileSync(join(nas, "bundles/index.json"), "utf8")) as Index;
+  const seen = (): GuideEntry => index().robots[0]!.guides[0]!;
+  const map = (): MapEntry => index().map!;
   const editions = (place = "boxarm/boxes") => readdirSync(join(nas, "bundles", place));
 
   it("처음에는 만들어 올리고, 그대로면 아무것도 하지 않는다", async () => {
@@ -171,5 +174,55 @@ describe.skipIf(!has)("설계를 따라가기", () => {
     expect(made()).toBe(before);
     expect(Date.parse(seen().now.made_at)).toBe(Date.parse(DAY(7)));
     expect(seen().state).toEqual({ kind: "same" });
+  });
+
+  describe("전체 지도도 같이 따라간다", () => {
+    it("가이드와 같은 길로 올라가 있다. 정지 그림은 없다", () => {
+      const { now, state } = map();
+      expect(state).toEqual({ kind: "same" });
+      const files = readdirSync(join(nas, "bundles/map", now.print));
+      expect(files).toEqual(expect.arrayContaining(["map.json", "map.json.br", "code.json.br"]));
+      expect(existsSync(join(nas, "stills/map"))).toBe(false);
+    });
+
+    it("보이는 것에 닿지 않은 커밋에는 새 지도를 내지 않는다", async () => {
+      const before = map();
+      code({ commit: "bbbbbbb", at: DAY(2) });
+      await follow();
+      expect(map()).toEqual(before);
+      expect(said.at(-1)).toContain("보이는 것은 그대로다");
+    });
+
+    it("보이는 것이 바뀌면 새 지도가 되고, 앞 지도도 남는다", async () => {
+      const before = map();
+      code({ commit: "ccccccc", at: DAY(3), note: "새 설명" });
+      await follow();
+      const { now, state } = map();
+      expect(state).toEqual({ kind: "same" });
+      expect(Date.parse(now.made_at)).toBe(Date.parse(DAY(3)));
+      expect(editions("map").sort()).toEqual([before.now.print, now.print].sort());
+    });
+
+    it("그리지 못하면 앞 지도가 남고 까닭을 알린다. 가이드는 그대로 간다", async () => {
+      const before = map();
+      code({ commit: "ddddddd", at: DAY(4), crash: "SyntaxError: architecture.toml 3줄" });
+      plan({ at: DAY(8), prints: { "lid-screw": "00000000000000dd" } });
+      await follow();
+      const { now, state } = map();
+      expect(now).toEqual(before.now);
+      expect(state.kind === "differs" && state.reason).toContain("architecture.toml 3줄");
+      expect(seen().state).toEqual({ kind: "same" });
+      expect(Date.parse(seen().now.made_at)).toBe(Date.parse(DAY(8)));
+    });
+
+    it("새 코드를 받지 못해 지문도 모르면 앞 것을 두고, 가이드는 그대로 간다", async () => {
+      const before = map();
+      code({ commit: "eeeeeee", at: DAY(5), lost: true });
+      plan({ at: DAY(9), prints: { "lid-screw": "00000000000000ee" } });
+      await follow();
+      expect(map()).toEqual(before);
+      expect(said.join("\n")).toContain("지문을 보지 못했다");
+      expect(Date.parse(seen().now.made_at)).toBe(Date.parse(DAY(9)));
+    });
   });
 });

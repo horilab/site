@@ -32,7 +32,9 @@ export function Home({ index }: { index: Index }) {
   const kept = keptOf(item);
   const went = item.guide && kept?.here ? whereIn(item.guide.steps, kept) : null;
   const { act, count, done } = wordsOf(item, went, !!index.map);
-  const design = item.guide && designOf(item.guide, kept?.seen ?? "");
+  const design = item.guide
+    ? designOf(item.guide, kept?.seen ?? "")
+    : item.id === null && index.map && designOf(index.map, "", "map");
 
   return (
     <main className="relative isolate h-dvh overflow-hidden px-(--pad) [--low:calc(clamp(30px,4.4vw,64px)+env(safe-area-inset-bottom))] [--name:min(6.1vw,10.6dvh)] [--pad:clamp(22px,3.6vw,60px)] tall:flex tall:flex-col tall:[--low:calc(30px+env(safe-area-inset-bottom))] tall:[--name:min(11.4vw,5.6dvh)]">

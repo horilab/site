@@ -12,7 +12,7 @@ pub fn shelf() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/small")
 }
 
-/// 작은 선반에 하나뿐인 판. place는 `boxarm/boxes`나 `boxarm/model`
+/// 작은 선반에 하나뿐인 판. place는 `boxarm/boxes`, `boxarm/model`, `map`
 pub fn edition(place: &str) -> PathBuf {
     let mut found: Vec<PathBuf> = fs::read_dir(shelf().join(place))
         .expect("작은 선반")

@@ -26,3 +26,7 @@ export const THEME: Glyph = {
   stroke: 2,
   fill: "M12 3a9 9 0 0 1 0 18z",
 };
+export const CLOSER: Glyph = { line: "M12 5v14M5 12h14" };
+export const FARTHER: Glyph = { line: "M5 12h14" };
+export const WHOLE: Glyph = { line: "M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" };
+export const FIND: Glyph = { line: "M17 17l4 4M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0" };

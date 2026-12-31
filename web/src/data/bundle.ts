@@ -2,14 +2,17 @@
 
 import { create } from "zustand";
 
+import type { CodeInside } from "../contract/code";
 import type { Guide } from "../contract/guide";
 import type { Index } from "../contract/index";
+import type { Map as Whole } from "../contract/map";
 import type { Model } from "../contract/model";
 
 /** 읽을 줄 아는 꼴의 번호 (server/src/types의 `…_FORMAT`) */
 const INDEX_FORMAT = 1;
 const MODEL_FORMAT = 1;
 const GUIDE_FORMAT = 1;
+const MAP_FORMAT = 1;
 
 export interface ModelBundle {
   model: Model;
@@ -62,6 +65,12 @@ export function loadGuide(robot: string, id: string, print: string): Promise<Gui
   });
   return made.bundle;
 }
+
+/** 전체 지도: 구조, 코드의 전체 그림, 흐름 */
+export const loadMap = (print: string) => read<Whole>(`map/${print}/map.json`, MAP_FORMAT);
+
+/** 꾸러미마다의 속. 커서 따로 받는다 */
+export const loadInside = (print: string) => read<CodeInside>(`map/${print}/code.json`, MAP_FORMAT);
 
 async function read<T extends { format: number }>(path: string, format: number): Promise<T> {
   const found = (await (await get(path)).json()) as T;

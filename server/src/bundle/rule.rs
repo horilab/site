@@ -1,4 +1,4 @@
-//! 두 갈래의 묶음이 같이 쓰는 검사.
+//! 여러 갈래의 묶음이 같이 쓰는 검사.
 
 use std::collections::HashSet;
 

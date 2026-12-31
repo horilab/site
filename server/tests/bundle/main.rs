@@ -3,6 +3,7 @@
 //! 바탕은 시험용 작은 선반(`fixtures/small/`)이고, 시험마다 임시 폴더에 옮겨 한 곳만 틀리게 고친다.
 
 mod guide;
+mod map;
 mod model;
 mod shelf;
 mod small;

@@ -74,6 +74,18 @@ fn committed_index_is_what_the_folders_say() {
 }
 
 #[test]
+fn map_is_listed_when_there_is_one() {
+    let shelf = copy();
+    let index = shelf::index(shelf.path()).expect("지도가 있는 선반");
+    let map = index.map.expect("지도");
+    let edition = only_edition(&shelf.path().join("map"));
+    assert_eq!(edition.file_name().expect("이름"), map.now.print.as_str());
+    fs::remove_dir_all(shelf.path().join("map")).expect("지우기");
+    let index = shelf::index(shelf.path()).expect("지도가 없는 선반");
+    assert_eq!((index.map, index.robots.len()), (None, 2));
+}
+
+#[test]
 fn new_robot_is_a_new_folder() {
     let shelf = copy();
     let place = shelf.path().join("boxcar/model");

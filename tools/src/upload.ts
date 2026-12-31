@@ -16,11 +16,11 @@ import { extname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { brotliCompressSync, constants, gzipSync, zstdCompressSync } from "node:zlib";
 
-import { readIndex } from "./shelf.ts";
+import { editions, kindOf, readIndex } from "./shelf.ts";
 import { stills } from "./stills.ts";
 
 /** 이 PC에만 있는 설정 */
-const SETTINGS = join(homedir(), "horilab-site.env");
+export const SETTINGS = join(homedir(), "horilab-site.env");
 const DIST = resolve(import.meta.dirname, "../../web/dist");
 /** 정문이 미리 눌러 둔 것을 내는 파일 (nas/caddy). 글꼴과 그림은 이미 눌려 있다 */
 const PRESSED = new Set([".html", ".js", ".css", ".json", ".svg", ".glb"]);
@@ -89,18 +89,11 @@ export async function bundles(
   pictures: string,
   sent = new Set<string>(),
 ): Promise<void> {
-  const places = readIndex(shelf)
-    .robots.flatMap(({ id, model, guides }) => [
-      { place: `${id}/model`, print: model.print, guide: false },
-      ...guides.map((guide) => ({
-        place: `${id}/${guide.id}`,
-        print: guide.now.print,
-        guide: true,
-      })),
-    ])
-    .filter(({ place, print }) => !sent.has(`${place}/${print}`));
-  for (const { place, print, guide } of places) {
-    if (guide) {
+  const places = editions(readIndex(shelf)).filter(
+    ({ place, print }) => !sent.has(`${place}/${print}`),
+  );
+  for (const { place, print } of places) {
+    if (kindOf(place) === "guide") {
       const folder = await stills(shelf, place, join(pictures, place));
       await rclone("copy", folder, nas("stills", place, print), ONCE);
     }
@@ -111,10 +104,10 @@ export async function bundles(
     });
   }
   await rclone("copyto", join(shelf, "index.json"), nas("bundles", "index.json"), ALWAYS);
-  for (const { place, print, guide } of places) {
+  for (const { place, print } of places) {
     sent.add(`${place}/${print}`);
     await prune(nas("bundles", place), print);
-    if (guide) await prune(nas("stills", place), print);
+    if (kindOf(place) === "guide") await prune(nas("stills", place), print);
   }
 }
 

@@ -1,0 +1,63 @@
+# 전체 지도의 땅: 기기와 구역의 자리 (horibot 0052의 3). 레포마다의 docs/architecture.toml이 이 이름으로 자리를 가리킨다.
+#
+# 자리는 고정이다: 지도는 자리가 익숙해야 한눈에 읽힌다. 안의 상자는 줄(rows)마다 저절로 놓이고, 넘치면 그리기가 멈추며
+# 얼마나 키울지 알린다. box는 [왼쪽, 위, 너비, 높이]다.
+
+size = [1340, 872]
+
+# 그리는 레포. 폴더는 받아 두는 곳에서 정한다 (tools/src/map/repos.ts)
+[repos]
+horibot = "호리봇"
+jenga = "젠가"
+site = "사이트"
+horibee = "호리비"
+horicar = "호리카"
+
+[[place]]
+id = "people"
+title = "사람이 보는 화면"
+note = "폰과 PC의 브라우저"
+box = [0, 0, 186, 872]
+rows = ["pendant", "game", "site", "claude"]
+
+[[place]]
+id = "pc"
+title = "집 PC"
+note = "실물 판을 두고, 배우고, 설계하는 곳. 꺼져 있어도 로봇은 펜던트로 움직인다"
+box = [240, 0, 640, 540]
+rows = ["app", "bus", "robot", "alone"]
+
+[[place]]
+id = "nas"
+title = "NAS"
+note = "늘 켜 둔 저장소"
+box = [240, 594, 640, 278]
+rows = ["site", "store"]
+
+[[place]]
+id = "robot-pi"
+title = "로봇 파이"
+note = "로봇을 쓸 때만 켠다"
+box = [938, 0, 182, 384]
+rows = ["controller", "upload", "tls"]
+
+[[place]]
+id = "wrist-pi"
+title = "손목 카메라 파이"
+note = "영상만 맡는다"
+box = [938, 438, 182, 192]
+rows = ["camera"]
+
+[[place]]
+id = "cell-pi"
+title = "셀 카메라 파이"
+note = "영상만 맡는다"
+box = [938, 680, 182, 192]
+rows = ["camera"]
+
+[[place]]
+id = "hardware"
+title = "로봇과 카메라"
+note = "선으로 꽂힌 것"
+box = [1174, 0, 166, 872]
+rows = ["arm", "gamepad", "wrist", "cell"]

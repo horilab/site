@@ -3,8 +3,10 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import type { CodeInside } from "../src/contract/code";
 import type { Guide, Step } from "../src/contract/guide";
 import type { Index } from "../src/contract/index";
+import type { Map as Whole } from "../src/contract/map";
 import type { Model } from "../src/contract/model";
 
 const SHELF = resolve(import.meta.dirname, "../../fixtures/small");
@@ -30,6 +32,11 @@ export const models = {
     shapes: () => bytes(`boxcar/model/${car!.model.print}/model.glb`),
   },
 };
+
+/** 전체 지도: 작은 레포 둘 */
+const MAP = `map/${index.map!.now.print}`;
+export const map = json(`${MAP}/map.json`) as Whole;
+export const inside = json(`${MAP}/code.json`) as CodeInside;
 
 export function step(id: string): Step {
   const found = guide.chapters.flatMap((chapter) => chapter.steps).find((one) => one.id === id);

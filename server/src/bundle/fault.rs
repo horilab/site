@@ -91,6 +91,12 @@ pub enum Fault {
         found: usize,
         joints: usize,
     },
+    // 지도
+    NoSuch {
+        place: String,
+        what: &'static str,
+        name: String,
+    },
     // 선반
     Unreadable {
         why: String,
@@ -180,6 +186,9 @@ impl fmt::Display for Fault {
                 f,
                 "모습 {stance}의 관절각이 {found}개다. 관절은 {joints}개다"
             ),
+            Self::NoSuch { place, what, name } => {
+                write!(f, "{place}가 가리키는 {what} '{name}'이 없다")
+            }
             Self::Unreadable { why } => write!(f, "폴더를 읽지 못했다: {why}"),
             Self::OtherPrint { print } => {
                 write!(f, "폴더 이름이 내용의 지문({print})과 다르다")

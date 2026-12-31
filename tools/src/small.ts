@@ -4,6 +4,7 @@
 // - 상자 팔(boxarm): 관절 둘. 상자 다섯, 단계 넷짜리 가이드가 있다. 가이드의 갈래가 한 번씩은 들어 있다: 앞에서 만든
 //   묶음을 올리기, 손으로 누르기, 렌치로 조이기, 뒤집어 선 잇기.
 // - 상자 차(boxcar): 관절도 가이드도 없다.
+// - 전체 지도: 작은 레포 둘을 그린 것이다 (small-repos.ts).
 //
 //     corepack pnpm small
 
@@ -15,6 +16,8 @@ import { join, resolve } from "node:path";
 import type { Guide, Vec3 } from "../../web/src/contract/guide.ts";
 import type { Model } from "../../web/src/contract/model.ts";
 import { glb, type Mesh, pack } from "./glb.ts";
+import { make } from "./map/draw.ts";
+import { smallRepos } from "./small-repos.ts";
 
 /** 면 여섯을 가진 상자. `slices`로 나누면 x를 따라 자라는 선이 된다 */
 function box(id: string, center: Vec3, size: Vec3, slices = 0): Mesh {
@@ -252,21 +255,29 @@ const site = (...args: string[]) =>
     .toString()
     .trim();
 
-/** 판 하나를 만들어 내용의 지문으로 이름 지은 폴더에 놓는다 */
-function put(place: string, name: string, kind: "parts" | "model", inside: object, shapes: Mesh[]) {
+/** 판 하나를 만들어 내용의 지문으로 이름 지은 폴더에 놓는다. fill은 빈 폴더(edition)를 채우고, scratch는 마음껏 쓴다 */
+async function put(place: string, fill: (edition: string, scratch: string) => unknown) {
   const scratch = mkdtempSync(join(tmpdir(), "small-"));
   const folder = join(scratch, "edition");
   mkdirSync(folder);
-  writeFileSync(join(folder, `${name}.json`), JSON.stringify(inside, null, 1) + "\n");
-  writeFileSync(join(scratch, "raw.glb"), glb(shapes));
-  pack(join(scratch, "raw.glb"), join(folder, `${kind}.glb`), kind);
+  await fill(folder, scratch);
   site("check", folder);
   cpSync(folder, join(SHELF, place, site("print", folder)), { recursive: true });
   rmSync(scratch, { recursive: true });
 }
 
+/** 3D 하나와 그 설명 */
+const solid =
+  (name: string, kind: "parts" | "model", inside: object, shapes: Mesh[]) =>
+  (folder: string, scratch: string) => {
+    writeFileSync(join(folder, `${name}.json`), JSON.stringify(inside, null, 1) + "\n");
+    writeFileSync(join(scratch, "raw.glb"), glb(shapes));
+    pack(join(scratch, "raw.glb"), join(folder, `${kind}.glb`), kind);
+  };
+
 rmSync(SHELF, { recursive: true, force: true });
-put("boxarm/boxes", "guide", "parts", guide, parts);
-put("boxarm/model", "model", "model", arm, armShapes);
-put("boxcar/model", "model", "model", car, carShapes);
+await put("boxarm/boxes", solid("guide", "parts", guide, parts));
+await put("boxarm/model", solid("model", "model", arm, armShapes));
+await put("boxcar/model", solid("model", "model", car, carShapes));
+await put("map", async (folder, scratch) => make(await smallRepos(scratch), folder));
 console.log(site("index", SHELF));

@@ -1,0 +1,325 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0,
+      "description": "꼴 번호 (MAP_FORMAT)"
+    },
+    "most": {
+      "description": "상자에 보이는 줄의 끝. 넘으면 몇이 더 있는지만 적는다. 상자의 크기가 이 값으로 정해졌다",
+      "allOf": [
+        {
+          "$ref": "#/definitions/Most"
+        }
+      ]
+    },
+    "packages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/PackageInside"
+      }
+    }
+  },
+  "required": [
+    "format",
+    "most",
+    "packages"
+  ],
+  "description": "꾸러미마다의 속 (`code.json`)",
+  "title": "CodeInside",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "Most": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "methods": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "calls": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "파일에 보이는 함수"
+        }
+      },
+      "required": [
+        "fields",
+        "methods",
+        "calls"
+      ],
+      "description": "상자 하나에 보이는 줄의 끝"
+    },
+    "PackageInside": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Package의 id"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CodeFile"
+          }
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CodeType"
+          }
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CodeLine"
+          },
+          "description": "한 파일 안의 관계. 파일을 넘는 것은 CodeType의 links에만 있다"
+        }
+      },
+      "required": [
+        "id",
+        "files",
+        "types",
+        "lines"
+      ],
+      "description": "꾸러미 하나의 속: 파일마다의 클래스 다이어그램"
+    },
+    "CodeFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "레포에서 본 자리"
+        },
+        "note": {
+          "type": "string",
+          "description": "무엇을 하는 파일인지 한 줄"
+        },
+        "box": {
+          "$ref": "#/definitions/Box4"
+        },
+        "calls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Member"
+          },
+          "description": "밖에서 부르는 함수"
+        }
+      },
+      "required": [
+        "path",
+        "note",
+        "box"
+      ],
+      "description": "코드 파일 하나"
+    },
+    "Box4": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "format": "double"
+      },
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "상자: 왼쪽, 위, 너비, 높이"
+    },
+    "Member": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "description": "코드에 적힌 타입. 메서드면 받는 것과 내는 것이다"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ],
+      "description": "필드나 메서드 하나"
+    },
+    "CodeType": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "꾸러미 안에서 하나뿐인 이름"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/definitions/TypeKind"
+        },
+        "note": {
+          "type": "string",
+          "description": "무엇인지 한 줄"
+        },
+        "file": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "든 파일 (files의 차례)"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "box": {
+          "$ref": "#/definitions/Box4"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Member"
+          },
+          "description": "속에 갖는 것"
+        },
+        "methods": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Member"
+          },
+          "description": "하는 일"
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TypeLink"
+          },
+          "description": "다른 타입과의 관계"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "note",
+        "file",
+        "line",
+        "box"
+      ],
+      "description": "타입 하나"
+    },
+    "TypeKind": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "struct",
+            "enum",
+            "trait",
+            "class",
+            "interface",
+            "type"
+          ]
+        },
+        {
+          "type": "string",
+          "const": "screen",
+          "description": "화면 조각 (React)"
+        }
+      ],
+      "description": "타입의 갈래"
+    },
+    "TypeLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "package": {
+          "type": "string",
+          "description": "가리키는 타입의 꾸러미 (Package의 id)"
+        },
+        "to": {
+          "type": "string",
+          "description": "그 안의 타입 (CodeType의 id)"
+        },
+        "how": {
+          "$ref": "#/definitions/How"
+        }
+      },
+      "required": [
+        "package",
+        "to",
+        "how"
+      ],
+      "description": "타입 하나에서 다른 타입으로"
+    },
+    "How": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "has",
+          "description": "속에 갖는다"
+        },
+        {
+          "type": "string",
+          "const": "is",
+          "description": "그것의 하나다 (트레이트를 구현하거나 부모를 물려받는다)"
+        },
+        {
+          "type": "string",
+          "const": "uses",
+          "description": "하는 일에서 쓴다"
+        }
+      ],
+      "description": "관계의 갈래"
+    },
+    "CodeLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "how": {
+          "$ref": "#/definitions/How"
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Point"
+          }
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "how",
+        "path"
+      ],
+      "description": "속 그림의 선 하나"
+    },
+    "Point": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "format": "double"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "점: 가로, 세로. 크기면 너비, 높이다"
+    }
+  }
+}

@@ -14,9 +14,18 @@ pub struct Index {
     pub format: u32,
     /// 메인에 놓는 차례대로
     pub robots: Vec<Robot>,
-    /// 전체 지도의 지금 판. 꼴은 6단계에서 정한다
+    /// 전체 지도. 아직 그린 것이 없으면 없다
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub map: Option<Edition>,
+    pub map: Option<MapEntry>,
+}
+
+/// 전체 지도의 지금 판
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MapEntry {
+    pub now: Edition,
+    /// 코드와 견준 상태
+    pub state: DesignState,
 }
 
 /// 로봇 하나. 더하는 일은 묶음 폴더를 더하는 일이고 코드는 고치지 않는다
@@ -73,7 +82,7 @@ pub struct Edition {
     pub made_at: String,
 }
 
-/// 지금 판이 설계와 같은가
+/// 지금 판이 설계(지도면 코드)와 같은가
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum DesignState {

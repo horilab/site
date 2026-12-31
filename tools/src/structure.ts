@@ -10,7 +10,7 @@ import { parse } from "yaml";
 /** 보지 않는 폴더 (받거나 만든 것, git에 없는 것) */
 const SKIP = new Set([".git", "node_modules", "target", "dist", "build", "docs-local"]);
 /** 화면의 폴더. 새로 두려면 결정 기록에 맡는 일을 먼저 적는다 */
-const WEB = ["app", "contract", "data", "draw", "guide", "home", "ui"];
+const WEB = ["app", "contract", "data", "draw", "guide", "home", "map", "ui"];
 /** 글로 읽지 않는 것 */
 const BINARY = /\.(glb|png|jpg|webp|ico|woff2)$/;
 

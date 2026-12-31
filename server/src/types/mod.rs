@@ -9,11 +9,13 @@
 mod api;
 mod guide;
 mod index;
+mod map;
 mod model;
 
 pub use api::*;
 pub use guide::*;
 pub use index::*;
+pub use map::*;
 pub use model::*;
 
 use schemars::JsonSchema;
@@ -27,10 +29,12 @@ use serde_json::Value;
 pub struct Vec3(pub [f64; 3]);
 
 /// 뽑는 정의 파일: (이름, 내용). `schema/<이름>.json`
-pub fn schemas() -> [(&'static str, Value); 4] {
+pub fn schemas() -> [(&'static str, Value); 6] {
     [
         ("guide", schema::<Guide>()),
         ("model", schema::<Model>()),
+        ("map", schema::<Map>()),
+        ("code", schema::<CodeInside>()),
         ("index", schema::<Index>()),
         ("api", schema::<Api>()),
     ]

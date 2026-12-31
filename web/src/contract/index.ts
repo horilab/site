@@ -1,7 +1,7 @@
 // 뽑은 파일이다. 고치지 않는다: 원본은 server/src/types이고, `corepack pnpm types`로 다시 만든다.
 
 /**
- * 지금 판이 설계와 같은가
+ * 지금 판이 설계(지도면 코드)와 같은가
  */
 export type DesignState =
   | {
@@ -31,9 +31,9 @@ export interface Index {
    */
   robots: Robot[];
   /**
-   * 전체 지도의 지금 판. 꼴은 6단계에서 정한다
+   * 전체 지도. 아직 그린 것이 없으면 없다
    */
-  map?: Edition | null;
+  map?: MapEntry | null;
 }
 /**
  * 로봇 하나. 더하는 일은 묶음 폴더를 더하는 일이고 코드는 고치지 않는다
@@ -111,4 +111,14 @@ export interface StepName {
    * 그 단계의 지문. 완료한 때와 다르면 다시 볼 단계다
    */
   print: string;
+}
+/**
+ * 전체 지도의 지금 판
+ */
+export interface MapEntry {
+  now: Edition;
+  /**
+   * 코드와 견준 상태
+   */
+  state: DesignState;
 }

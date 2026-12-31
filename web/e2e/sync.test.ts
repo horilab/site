@@ -12,6 +12,7 @@ import { openSite } from "../../tools/src/site";
 import type { Event, GuideState } from "../src/contract/api";
 import type { Guide } from "../src/contract/guide";
 import type { DesignState } from "../src/contract/index";
+import type { Map as Whole } from "../src/contract/map";
 import { GUIDE, lead, lid, screw, servo, SIZE, steps, TITLE } from "./guide";
 import { Server } from "./server";
 import { DRAWN, named, tap, visits } from "./visit";
@@ -143,19 +144,24 @@ describe("Claude", () => {
   });
 });
 
+/** 지금 판을 고친 새 판을 선반에 놓는다 */
+async function publish<T extends Guide | Whole>(
+  place: string,
+  name: string,
+  change: (one: T) => void,
+): Promise<void> {
+  const fresh = mkdtempSync(join(tmpdir(), "site-edition-"));
+  cpSync(nowIn(server.shelf, place)!, fresh, { recursive: true });
+  const file = join(fresh, name);
+  const one = JSON.parse(readFileSync(file, "utf8")) as T;
+  change(one);
+  writeFileSync(file, JSON.stringify({ ...one, made_at: new Date().toISOString() }));
+  put(server.shelf, place, fresh, await site("print", fresh));
+  await site("index", server.shelf);
+  rmSync(fresh, { recursive: true });
+}
+
 describe("설계가 바뀌면", () => {
-  /** 설계를 고쳐 만든 새 판을 선반에 놓는다 */
-  const publish = async (change: (guide: Guide) => void) => {
-    const fresh = mkdtempSync(join(tmpdir(), "site-edition-"));
-    cpSync(nowIn(server.shelf, GUIDE)!, fresh, { recursive: true });
-    const file = join(fresh, "guide.json");
-    const guide = JSON.parse(readFileSync(file, "utf8")) as Guide;
-    change(guide);
-    writeFileSync(file, JSON.stringify({ ...guide, made_at: new Date().toISOString() }));
-    put(server.shelf, GUIDE, fresh, await site("print", fresh));
-    await site("index", server.shelf);
-    rmSync(fresh, { recursive: true });
-  };
   const says = (state: DesignState) => {
     const index = readIndex(server.shelf);
     index.robots[0]!.guides[0]!.state = state;
@@ -173,7 +179,7 @@ describe("설계가 바뀌면", () => {
     await shows(page, "설계가 바뀌어 새로 만드는 중", 6000);
 
     // 맨 앞에 단계 하나가 끼고, 이미 끝낸 뚜껑 누르기의 하는 일이 바뀌었다
-    await publish(({ chapters: [bottom] }) => {
+    await publish<Guide>(GUIDE, "guide.json", ({ chapters: [bottom] }) => {
       const made = bottom!.steps.find(({ id }) => id === lid.id);
       if (made) made.print = "00000000000000aa";
       bottom!.steps.unshift({ ...bottom!.steps[0]!, id: "washer-in-base", title: "와셔 넣기" });
@@ -204,5 +210,44 @@ describe("설계가 바뀌면", () => {
     await shows(page, "설계와 다름, 고치는 중", 6000);
     says({ kind: "same" });
     await page.until(`!document.querySelector("main").innerText.includes("설계와 다름")`, 6000);
+  });
+});
+
+describe("코드가 바뀌면", () => {
+  const says = (state: DesignState) => {
+    const index = readIndex(server.shelf);
+    index.map!.state = state;
+    writeIndex(server.shelf, index);
+  };
+  const MAP_AT = "map/system/robot-module";
+
+  it("보던 지도는 그대로 두고, 누르면 보던 곳에서 새 지도가 된다", async () => {
+    const page = await visit("");
+    const home = await page.run<string>("location.origin");
+    await page.open(`${home}/${MAP_AT}`, `document.querySelector("article h2")`);
+    says({ kind: "making" });
+    await shows(page, "코드가 바뀌어 새로 그리는 중", 6000);
+    await publish<Whole>("map", "map.json", ({ system }) => {
+      for (const one of system.programs) if (one.id === "robot-module") one.note = "새로 적은 설명";
+    });
+    await page.until(named("새 지도로 바꾸기"), 6000);
+    expect(await text(page)).not.toContain("새로 적은 설명");
+    await tap(page, "새 지도로 바꾸기");
+    await shows(page, "새로 적은 설명");
+    expect(await page.run("location.pathname")).toBe(`/${MAP_AT}`);
+    expect(await page.run(`!!${named("새 지도로 바꾸기")}`)).toBe(false);
+    expect(await text(page)).toContain("지금 코드와 같음");
+  });
+
+  it("새로 그리지 못했으면 앞 지도를 보이면서 다르다고 적고, 메인에도 뜬다", async () => {
+    const page = await visit("");
+    says({ kind: "differs", reason: "SyntaxError: architecture.toml 3줄" });
+    await page.run(`[...document.querySelectorAll("nav button")].at(-1).click()`);
+    await shows(page, "지금 코드와 다름, 고치는 중", 6000);
+    await tap(page, "지도 열기");
+    await page.until(`document.querySelector("[data-id]")`);
+    await shows(page, "지금 코드와 다름, 고치는 중");
+    says({ kind: "same" });
+    await page.until(`!document.querySelector("main").innerText.includes("코드와 다름")`, 6000);
   });
 });

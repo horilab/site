@@ -3,6 +3,7 @@
 //! ```text
 //! <로봇>/model/<지문>/     메인에 세우는 로봇
 //! <로봇>/<가이드>/<지문>/   조립 가이드
+//! map/<지문>/             전체 지도
 //! ```
 //!
 //! 로봇과 가이드의 목록은 폴더에서만 나온다. 그래서 로봇을 더하는 일은 폴더를 더하는 일이다. 판이 여럿이면 설계가 가장
@@ -17,9 +18,9 @@ use time::OffsetDateTime;
 
 use super::file::{numbered, read};
 use super::rule::{is_name, time};
-use super::{Fault, guide, model, print};
+use super::{Fault, guide, map, model, print};
 use crate::types::{
-    DesignState, Edition, GuideEntry, INDEX_FORMAT, Index, Model, Robot, Step, StepName,
+    DesignState, Edition, GuideEntry, INDEX_FORMAT, Index, MapEntry, Model, Robot, Step, StepName,
 };
 
 pub const INDEX_FILE: &str = "index.json";
@@ -27,6 +28,8 @@ pub const INDEX_FILE: &str = "index.json";
 const INDEX_LIMIT: u64 = 1 << 20;
 /// 메인에 세우는 로봇이 놓이는 폴더. 가이드의 이름으로는 쓰지 못한다
 const MODEL: &str = "model";
+/// 전체 지도가 놓이는 폴더. 로봇의 이름으로는 쓰지 못한다
+const MAP: &str = "map";
 
 /// 막힌 곳 하나: 선반에서 본 폴더와 까닭
 pub type Wrong = (String, Fault);
@@ -49,8 +52,14 @@ pub fn index(shelf: &Path) -> Result<Index, Vec<Wrong>> {
     let mut wrong = Vec::new();
     let mut robots: Vec<(u32, Robot)> = folders(shelf, "", &mut wrong)
         .into_iter()
+        .filter(|id| id != MAP)
         .filter_map(|id| robot(shelf, id, &mut wrong))
         .collect();
+    let map = shelf.join(MAP).is_dir().then(|| {
+        newest(shelf, MAP, &mut wrong, |folder| {
+            map::check(folder).map(|map| (map.made_at, ()))
+        })
+    });
     if !wrong.is_empty() {
         return Err(wrong);
     }
@@ -58,7 +67,10 @@ pub fn index(shelf: &Path) -> Result<Index, Vec<Wrong>> {
     Ok(Index {
         format: INDEX_FORMAT,
         robots: robots.into_iter().map(|(_, robot)| robot).collect(),
-        map: None,
+        map: map.flatten().map(|Found { edition, .. }| MapEntry {
+            now: edition,
+            state: DesignState::Same,
+        }),
     })
 }
 

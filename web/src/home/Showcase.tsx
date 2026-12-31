@@ -49,7 +49,7 @@ export function Showcase({ robots, shown, way, dark }: ShowcaseProps) {
       <div
         ref={spot}
         data-all={shown === null || undefined}
-        className="absolute inset-y-[7.5%] right-[3.5%] left-[40%] grid cursor-grab touch-pan-y place-items-center active:cursor-grabbing data-all:left-[34%] data-all:cursor-default tall:static tall:mb-[3.5dvh] tall:min-h-0 tall:flex-1"
+        className="absolute inset-y-[7.5%] right-[3.5%] left-[40%] grid cursor-grab touch-pan-y place-items-center active:cursor-grabbing data-all:bottom-[14%] data-all:left-[34%] data-all:cursor-default tall:static tall:mb-[3.5dvh] tall:min-h-0 tall:flex-1"
       >
         {state === "failed" && <p className="text-mute">3D를 그리지 못했습니다</p>}
       </div>

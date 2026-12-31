@@ -49,10 +49,11 @@ export interface Visit extends Partial<Window> {
   calm?: boolean;
 }
 
-/** 시험 파일의 맨 위에서 한 번 부른다. 돌려준 것으로 시험마다 새 창을 연다 */
+/** 시험 파일의 맨 위에서 한 번 부른다. 돌려준 것으로 시험마다 새 창을 연다. drawn은 화면이 다 나왔는지를 보는 식이다 */
 export function visits(
   size: Window,
   opening: () => Promise<Site> = () => openSite(),
+  drawn = DRAWN,
 ): (path: string, visit?: Visit) => Promise<Page> {
   let site: Site;
   let chrome: Chrome;
@@ -85,7 +86,7 @@ export function visits(
       const features = [{ name: "prefers-reduced-motion", value: "reduce" }];
       await page.send("Emulation.setEmulatedMedia", { features });
     }
-    await page.open(site.url + path, DRAWN);
+    await page.open(site.url + path, drawn);
     return page;
   };
 }

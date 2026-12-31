@@ -1,0 +1,88 @@
+# 전체 지도에서 이 레포의 몫 (horibot 0052의 3): 무엇이 어디서 돌고 무엇과 이어지나.
+#
+# 코드에서 뽑을 수 있는 것은 적지 않는다. 칸의 뜻은 horibot의 docs/architecture.toml 맨 위에 있다.
+# main에 올리면 집 PC가 몇 분 안에 다시 그린다.
+
+[[program]]
+id = "pages"
+title = "이 사이트"
+place = "people"
+row = "site"
+kind = "screen"
+note = "메인, 조립 가이드, 전체 지도"
+about = ["3D는 브라우저가 그린다. 가이드에서 한 일은 다른 기기의 화면에도 바로 뜬다."]
+packages = ["web"]
+links = [{ to = "gate", kind = "api", note = "화면, 단계, 한 일" }]
+
+[[program]]
+id = "claude"
+title = "Claude"
+place = "people"
+row = "claude"
+kind = "screen"
+note = "폰으로 사진을 보내 묻는 상대"
+about = [
+  "지금 보는 단계와 메모를 읽고, 답을 그 단계에 남긴다. 완료를 바꾸는 일은 하지 못한다.",
+]
+links = [{ to = "gate", kind = "api", note = "단계 읽기와 답 (MCP)" }]
+
+[[program]]
+id = "follow"
+title = "따라가기"
+place = "pc"
+row = "alone"
+note = "설계나 코드가 바뀌면 이 사이트를 새로 만든다"
+about = [
+  "2분마다 잠깐 돌아 바뀐 것이 있는지 본다. 고치기를 멈추면 새 판을 만들고, 검사를 지난 것만 올린다.",
+  "만들지 못하면 앞 판을 두고 설계와 다르다고 알린다.",
+]
+packages = ["tools"]
+links = [{ to = "files", kind = "files", note = "새 가이드와 지도" }]
+
+[[program]]
+id = "gate"
+title = "정문"
+place = "nas"
+row = "site"
+note = "모든 화면이 들어오는 문 하나 (Caddy)"
+about = [
+  "화면 파일과 3D는 바로 내주고, 저장과 Claude의 문만 저장 서버로 넘긴다.",
+  "집 랜과 Tailscale에서만 열린다.",
+]
+runs = ["nas/compose.yaml#gate"]
+links = [
+  { to = "server", kind = "api", note = "저장과 MCP" },
+  { to = "cvat", kind = "api", note = "정답 고치기 화면" },
+]
+
+[[program]]
+id = "server"
+title = "저장 서버"
+place = "nas"
+row = "site"
+note = "한 일, 메모, 물음과 답, 사진"
+about = ["누가 무엇을 하면 열려 있는 모든 화면에 바로 알린다."]
+packages = ["server"]
+runs = ["nas/compose.yaml#server"]
+links = [{ to = "db", kind = "api", note = "적고 읽기" }]
+
+[[program]]
+id = "db"
+title = "사이트 DB"
+place = "nas"
+row = "site"
+kind = "store"
+note = "한 일과 메모가 쌓이는 곳 (PostgreSQL)"
+runs = ["nas/compose.yaml#db"]
+
+[[program]]
+id = "backup"
+title = "백업"
+place = "nas"
+row = "site"
+note = "날마다 DB를 떠서 기록 폴더에 둔다"
+runs = ["nas/compose.yaml#backup"]
+links = [
+  { to = "db", kind = "api", note = "떠 오기" },
+  { to = "files", kind = "files", note = "날마다의 사본" },
+]

@@ -1,0 +1,644 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0,
+      "description": "꼴 번호 (MAP_FORMAT)"
+    },
+    "made_at": {
+      "type": "string",
+      "description": "그릴 때 본 것(커밋, 기록) 가운데 가장 나중의 때 (RFC 3339)"
+    },
+    "repos": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Repo"
+      },
+      "description": "그릴 때 본 레포"
+    },
+    "system": {
+      "$ref": "#/definitions/System"
+    },
+    "code": {
+      "$ref": "#/definitions/Code"
+    },
+    "flows": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Flow"
+      },
+      "description": "흐름, 보이는 차례대로"
+    },
+    "odd": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "사람이 적은 구조와 코드가 어긋난 곳. 빼고 그렸다"
+    }
+  },
+  "required": [
+    "format",
+    "made_at",
+    "repos",
+    "system",
+    "code",
+    "flows"
+  ],
+  "description": "전체 지도 하나 (`map.json`)",
+  "title": "Map",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "Repo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "이름 (예: `horibot`)"
+        },
+        "title": {
+          "type": "string",
+          "description": "화면에 보이는 이름"
+        },
+        "commit": {
+          "type": "string",
+          "description": "그릴 때 본 커밋"
+        },
+        "page": {
+          "type": "string",
+          "description": "그 커밋의 코드를 볼 수 있는 주소. 뒤에 레포에서 본 파일의 자리를 붙인다"
+        },
+        "at": {
+          "type": "string",
+          "description": "그 커밋의 때 (RFC 3339)"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "commit",
+        "page",
+        "at"
+      ],
+      "description": "레포 하나"
+    },
+    "System": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "description": "지도의 크기",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Point"
+            }
+          ]
+        },
+        "places": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Place"
+          }
+        },
+        "programs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Program"
+          }
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Link"
+          }
+        }
+      },
+      "required": [
+        "size",
+        "places",
+        "programs",
+        "links"
+      ],
+      "description": "구조: 어디서 무엇이 돌고 무엇과 이어지나"
+    },
+    "Point": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "format": "double"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "점: 가로, 세로. 크기면 너비, 높이다"
+    },
+    "Place": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string",
+          "description": "무엇인지 한 줄"
+        },
+        "box": {
+          "$ref": "#/definitions/Box4"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "note",
+        "box"
+      ],
+      "description": "기기 하나나 구역 하나"
+    },
+    "Box4": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "format": "double"
+      },
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "상자: 왼쪽, 위, 너비, 높이"
+    },
+    "Program": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "place": {
+          "type": "string",
+          "description": "있는 자리 (Place의 id)"
+        },
+        "title": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string",
+          "description": "하는 일 한 줄"
+        },
+        "about": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "누르면 나오는 설명, 문단마다"
+        },
+        "kind": {
+          "$ref": "#/definitions/ProgramKind"
+        },
+        "box": {
+          "$ref": "#/definitions/Box4"
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "이것을 이루는 꾸러미 (Package의 id)"
+        }
+      },
+      "required": [
+        "id",
+        "place",
+        "title",
+        "note",
+        "kind",
+        "box"
+      ],
+      "description": "도는 것 하나 (프로그램, 화면, 저장소, 물건)"
+    },
+    "ProgramKind": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "program",
+          "description": "도는 프로그램"
+        },
+        {
+          "type": "string",
+          "const": "screen",
+          "description": "사람이 보는 화면"
+        },
+        {
+          "type": "string",
+          "const": "bus",
+          "description": "모두가 붙는 길 (메시지 버스)"
+        },
+        {
+          "type": "string",
+          "const": "store",
+          "description": "저장하는 곳"
+        },
+        {
+          "type": "string",
+          "const": "thing",
+          "description": "만질 수 있는 것 (서보, 카메라)"
+        }
+      ],
+      "description": "도는 것의 갈래"
+    },
+    "Link": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "거는 쪽 (Program의 id)"
+        },
+        "to": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/definitions/LinkKind"
+        },
+        "note": {
+          "type": "string",
+          "description": "무엇이 오가나 한 줄"
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Point"
+          },
+          "description": "선이 지나는 점들, 거는 쪽부터"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "kind",
+        "note",
+        "path"
+      ],
+      "description": "둘 사이에 오가는 것"
+    },
+    "LinkKind": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "bus",
+          "description": "버스의 메시지"
+        },
+        {
+          "type": "string",
+          "const": "api",
+          "description": "묻고 답하기 (웹소켓, HTTP)"
+        },
+        {
+          "type": "string",
+          "const": "video",
+          "description": "영상"
+        },
+        {
+          "type": "string",
+          "const": "files",
+          "description": "파일"
+        },
+        {
+          "type": "string",
+          "const": "wire",
+          "description": "전기 선 (USB, 서보 버스)"
+        }
+      ],
+      "description": "잇는 길의 갈래"
+    },
+    "Code": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "description": "지도의 크기",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Point"
+            }
+          ]
+        },
+        "areas": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Area"
+          },
+          "description": "레포마다의 자리 (Repo의 id)"
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Package"
+          }
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Need"
+          },
+          "description": "꾸러미 사이의 의존. 다른 의존을 거쳐서도 닿는 것은 뺐다 (모두는 Package의 uses에 있다)"
+        }
+      },
+      "required": [
+        "size",
+        "areas",
+        "packages",
+        "uses"
+      ],
+      "description": "코드: 꾸러미와 그 사이의 의존. 속의 타입은 `code.json`에 있다"
+    },
+    "Area": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repo": {
+          "type": "string"
+        },
+        "box": {
+          "$ref": "#/definitions/Box4"
+        }
+      },
+      "required": [
+        "repo",
+        "box"
+      ],
+      "description": "레포 하나의 자리"
+    },
+    "Package": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "`<레포>/<폴더를 이은 이름>` (예: `horibot/crates-controller`)"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "description": "짧은 이름"
+        },
+        "note": {
+          "type": "string",
+          "description": "하는 일 한 줄"
+        },
+        "language": {
+          "$ref": "#/definitions/Language"
+        },
+        "folder": {
+          "type": "string",
+          "description": "레포에서 본 폴더"
+        },
+        "box": {
+          "$ref": "#/definitions/Box4"
+        },
+        "view": {
+          "description": "상자 안에서 속 그림이 그려지는 자리",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Box4"
+            }
+          ]
+        },
+        "scale": {
+          "type": "number",
+          "format": "double",
+          "description": "속 그림의 눈금 하나가 지도에서 얼마인가"
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "의존하는 우리 꾸러미"
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "든 타입의 이름 (찾기에 쓴다)"
+        }
+      },
+      "required": [
+        "id",
+        "repo",
+        "title",
+        "note",
+        "language",
+        "folder",
+        "box",
+        "view",
+        "scale"
+      ],
+      "description": "꾸러미 하나 (Rust 크레이트, Python 패키지, TypeScript 꾸러미)"
+    },
+    "Language": {
+      "type": "string",
+      "enum": [
+        "rust",
+        "python",
+        "typescript"
+      ]
+    },
+    "Need": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Point"
+          }
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "path"
+      ],
+      "description": "꾸러미 하나가 다른 꾸러미를 쓴다"
+    },
+    "Flow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string",
+          "description": "무엇을 하는 흐름인지 한 줄"
+        },
+        "at": {
+          "type": "string",
+          "description": "메시지가 오간 때 (RFC 3339)"
+        },
+        "record": {
+          "type": "string",
+          "description": "어느 기록에서 뽑았나"
+        },
+        "seconds": {
+          "type": "number",
+          "format": "double",
+          "description": "처음부터 끝까지 [초]"
+        },
+        "lanes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "말을 주고받는 것들 (Program의 id), 왼쪽부터"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Row"
+          },
+          "description": "오간 것, 위부터"
+        },
+        "loops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Loop"
+          },
+          "description": "되풀이된 묶음. 줄은 한 번만 적는다"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "note",
+        "at",
+        "record",
+        "seconds",
+        "lanes",
+        "rows"
+      ],
+      "description": "흐름 하나: 실제로 오간 메시지를 시간 차례로"
+    },
+    "Row": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "number",
+          "format": "double",
+          "description": "시작에서 [초]"
+        },
+        "from": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "보낸 쪽 (lanes의 차례)"
+        },
+        "to": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "받은 쪽. from과 같으면 혼자 한 일이다"
+        },
+        "kind": {
+          "$ref": "#/definitions/RowKind"
+        },
+        "name": {
+          "type": "string",
+          "description": "메시지의 이름 (코드에 적힌 그대로)"
+        },
+        "note": {
+          "type": "string",
+          "description": "무엇인지 한 줄"
+        },
+        "took": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "description": "답이나 끝이 오기까지 [초]. 되풀이된 줄이면 가운데 값이다. 모르면 없다"
+        }
+      },
+      "required": [
+        "at",
+        "from",
+        "to",
+        "kind",
+        "name"
+      ],
+      "description": "흐름의 한 줄"
+    },
+    "RowKind": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "ask",
+          "description": "묻거나 시킨다"
+        },
+        {
+          "type": "string",
+          "const": "reply",
+          "description": "답한다"
+        },
+        {
+          "type": "string",
+          "const": "tell",
+          "description": "알린다 (답을 기다리지 않는다)"
+        },
+        {
+          "type": "string",
+          "const": "own",
+          "description": "혼자 한다"
+        }
+      ],
+      "description": "흐름의 줄의 갈래"
+    },
+    "Loop": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "first": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "첫 줄과 마지막 줄 (rows의 차례)"
+        },
+        "last": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "times": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "몇 번"
+        }
+      },
+      "required": [
+        "first",
+        "last",
+        "times"
+      ],
+      "description": "이어서 되풀이된 줄들"
+    }
+  }
+}

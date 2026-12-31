@@ -1,5 +1,6 @@
 {
   "name": "@site/web",
+  "description": "화면: 메인, 조립 가이드, 전체 지도",
   "private": true,
   "type": "module",
   "scripts": {

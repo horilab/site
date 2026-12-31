@@ -53,5 +53,14 @@
       },
       "guides": []
     }
-  ]
+  ],
+  "map": {
+    "now": {
+      "print": "edbb1b8baa799957",
+      "made_at": "2026-12-30T20:51:00.020Z"
+    },
+    "state": {
+      "kind": "same"
+    }
+  }
 }

@@ -1,4 +1,4 @@
-// 설계가 바뀌면 조립 가이드와 메인의 로봇이 저절로 따라간다.
+// 설계가 바뀌면 조립 가이드와 메인의 로봇이, 코드가 바뀌면 전체 지도가 저절로 따라간다.
 //
 //     node tools/src/follow.ts            한 번 본다. 바뀐 것이 없으면 바로 끝난다
 //     node tools/src/follow.ts install    2분마다 보게 건다. 코드를 올린 뒤에 다시 부르면 그것으로 바꾼다 (task.ts)
@@ -6,13 +6,14 @@
 //
 // 늘 떠 있는 프로그램을 두지 않는다. 할 일이 있을 때만 남아서, 고치기를 멈출 때까지 기다렸다가 새 판을 만들고 올린다.
 //
-// 설계는 이 레포 밖에 있고, 묶음을 만드는 프로그램(SITE_DESIGN)도 그쪽 것이다. 부르는 법은 둘이다:
+// 설계는 이 레포 밖에 있고, 묶음을 만드는 프로그램(SITE_DESIGN)도 그쪽 것이다. 지도를 그리는 프로그램은 map/draw.ts다. 둘 다
+// 부르는 법이 같다:
 //
 //     <프로그램> look                  자리마다의 지문. 표준 출력에 JSON 한 줄: [{"name": "<자리>", "print": "<지문>"}]
 //     <프로그램> make <자리> <빈 폴더>    <폴더>/bundle/에 묶음을, 끝에 <폴더>/made.json을 쓴다 (Made)
 //                                     끝나는 값: 0 만들었다 / 3 만드는 동안 설계가 또 바뀌었다 / 그 밖 못 만들었다
 //
-// 자리는 선반의 <로봇>/<model이나 가이드>다. 하나가 깨져도 나머지는 간다. 앞에 적힌 것부터 만든다.
+// 자리는 선반의 <로봇>/<model이나 가이드>나 map이다. 하나가 깨져도 나머지는 간다. 앞에 적힌 것부터 만든다.
 //
 // 검사, 정지 그림, 올리기, 상태를 알리는 일은 모두 여기서 한다. 새 판은 옆에서 다 해 본 뒤에 선반에 놓으므로, 막히면 앞 판이
 // 그대로 남고 화면에는 "설계와 다름"이 뜬다.
@@ -42,19 +43,24 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 
 import type { DesignState } from "../../web/src/contract/index.ts";
-import { nowIn, put, readIndex, same, site, writeIndex } from "./shelf.ts";
+import { kindOf, nowIn, put, readIndex, same, site, writeIndex } from "./shelf.ts";
 import { stills } from "./stills.ts";
 import { bundles, settings } from "./upload.ts";
 
+/** 묶음을 만드는 프로그램 하나와 인자 */
+type Program = string[];
+
 /** 자리 하나의 설계 */
 interface Design {
-  /** `<로봇>/<model이나 가이드>` */
+  /** `<로봇>/<model이나 가이드>`나 `map` */
   name: string;
   /** 설계 파일들의 내용에서 나온 지문 */
   print: string;
+  /** 이것을 만드는 프로그램 */
+  by: Program;
 }
 
-/** 설계 프로그램이 새 판과 함께 적는 것 */
+/** 프로그램이 새 판과 함께 적는 것 */
 interface Made {
   /** 만들 때 읽은 설계의 지문 */
   print: string;
@@ -83,8 +89,7 @@ interface Memory {
 }
 
 export interface Settings {
-  /** 설계 프로그램과 인자 */
-  program: string[];
+  programs: Program[];
   /** bundles/, stills/, follow.json이 놓이는 폴더 */
   home: string;
   /** 고치기를 이만큼 멈추면 만든다. 만드는 동안에도 이만큼마다 또 바뀌었는지 본다 [ms] */
@@ -98,11 +103,11 @@ export interface Settings {
 const LONGEST = 40 * 60_000;
 /** 만드는 동안 설계가 또 바뀌었다 */
 const MOVED = 3;
-/** 설계 프로그램이 하는 말을 한글 그대로, 말하는 그때 받는다 (Python은 파이프에 쓸 때 모아 두었다 낸다) */
+/** 프로그램이 하는 말을 한글 그대로, 말하는 그때 받는다 (Python은 파이프에 쓸 때 모아 두었다 낸다) */
 const SPOKEN = { ...process.env, PYTHONUTF8: "1", PYTHONUNBUFFERED: "1" };
 
 export class Follow {
-  readonly #program: string[];
+  readonly #programs: Program[];
   readonly #home: string;
   readonly #shelf: string;
   readonly #settle: number;
@@ -111,13 +116,13 @@ export class Follow {
   readonly #memory: Memory;
 
   constructor({
-    program,
+    programs,
     home,
     settle = 60_000,
     again = 30 * 60_000,
     say = console.log,
   }: Settings) {
-    this.#program = program;
+    this.#programs = programs;
     this.#home = home;
     this.#shelf = join(home, "bundles");
     this.#settle = settle;
@@ -143,7 +148,8 @@ export class Follow {
         return failed !== undefined && Date.now() - failed > this.#again;
       });
       // 모형이 아직 없는 로봇은 모형부터다: 가이드만 있는 로봇은 표에 없다
-      const early = ({ name }: Design) => !isModel(name) && !nowIn(this.#shelf, modelOf(name));
+      const early = ({ name }: Design) =>
+        kindOf(name) === "guide" && !nowIn(this.#shelf, modelOf(name));
       const todo = [...moved, ...again].sort((a, b) => Number(early(a)) - Number(early(b)));
       if (!todo.length) return;
       // 고치는 중일 수 있다: 한 번 더 볼 때까지 그대로인 것부터 만든다
@@ -154,11 +160,19 @@ export class Follow {
     }
   }
 
-  async #look(): Promise<Design[]> {
-    const [command, ...args] = this.#program;
-    const options = { windowsHide: true, env: SPOKEN };
-    const { stdout } = await promisify(execFile)(command!, [...args, "look"], options);
-    return JSON.parse(stdout) as Design[];
+  /** 자리마다의 지문. 답하지 못한 프로그램의 것은 빼고 준다: 나머지는 간다 */
+  async #look(programs = this.#programs): Promise<Design[]> {
+    const looks = programs.map(async (by) => {
+      const [command, ...args] = by;
+      const options = { windowsHide: true, env: SPOKEN };
+      const { stdout } = await promisify(execFile)(command!, [...args, "look"], options);
+      return (JSON.parse(stdout) as Omit<Design, "by">[]).map((one) => ({ ...one, by }));
+    });
+    return (await Promise.allSettled(looks)).flatMap((look) => {
+      if (look.status === "fulfilled") return look.value;
+      this.#say(`지문을 보지 못했다: ${tail(look.reason)}`);
+      return [];
+    });
   }
 
   /** 새 판을 만들어 선반에 놓고, 어떻게 됐는지 적는다 */
@@ -185,7 +199,8 @@ export class Follow {
       const reason = (error instanceof Error ? error.message : String(error)).slice(0, 600);
       this.#say(`${name}: 만들지 못했다: ${reason}`);
       // 만들다 새로 읽은 파일이 있으면 지문도 달라졌다
-      const now = (await this.#look()).find((one) => one.name === name)?.print ?? design.print;
+      const looked = await this.#look([design.by]);
+      const now = looked.find((one) => one.name === name)?.print ?? design.print;
       this.#memory.designs[name] = {
         ...{ print: now, state: { kind: "differs", reason }, remarks: before?.remarks ?? [] },
         failed: Date.now(),
@@ -196,9 +211,9 @@ export class Follow {
     }
   }
 
-  /** 설계 프로그램에 시킨다. 만드는 동안 설계가 또 바뀌면 그만두고 false를 준다 */
-  async #ran({ name, print }: Design, out: string): Promise<boolean> {
-    const [command, ...args] = this.#program;
+  /** 프로그램에 시킨다. 만드는 동안 설계가 또 바뀌면 그만두고 false를 준다 */
+  async #ran({ name, print, by }: Design, out: string): Promise<boolean> {
+    const [command, ...args] = by;
     const child = spawn(command!, [...args, "make", name, out], {
       ...{ stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
       env: SPOKEN,
@@ -212,16 +227,13 @@ export class Follow {
       wrong = (wrong + text).slice(-20_000);
     });
     const watching = setInterval(() => {
-      void this.#look().then(
-        (designs) => {
-          const now = designs.find((one) => one.name === name)?.print;
-          // 다 만들고 끝나는 참이면 지문은 새로 적힌 것이다
-          if (now === print || existsSync(join(out, "made.json"))) return;
-          stopped ??= "moved";
-          kill(child);
-        },
-        () => undefined,
-      );
+      void this.#look([by]).then((designs) => {
+        const now = designs.find((one) => one.name === name)?.print;
+        // 다 만들고 끝나는 참이면 지문은 새로 적힌 것이다
+        if (!now || now === print || existsSync(join(out, "made.json"))) return;
+        stopped ??= "moved";
+        kill(child);
+      });
     }, this.#settle);
     const limit = setTimeout(() => {
       stopped ??= "late";
@@ -237,18 +249,18 @@ export class Follow {
     if (stopped === "moved" || code === MOVED) return false;
     if (stopped === "late") throw new Error("40분이 지나도 끝나지 않았다");
     if (code === 0) return true;
-    const last = wrong.trim().split(/\r?\n/).at(-1);
     this.#say(wrong.trim());
-    throw new Error(last || `설계 프로그램이 ${code}로 끝났다`);
+    throw new Error(tail(wrong) || `만드는 프로그램이 ${code}로 끝났다`);
   }
 
   /** 새로 만든 것을 검사하고 그려 본 뒤 선반에 놓는다. 지금 판과 같으면 놓지 않고 false를 준다 */
   async #place(name: string, folder: string): Promise<boolean> {
     const now = nowIn(this.#shelf, name);
     if (now && same(now, folder)) return false;
-    await site("check", folder, ...(now && !isModel(name) ? ["--before", now] : []));
+    const guide = kindOf(name) === "guide";
+    await site("check", folder, ...(now && guide ? ["--before", now] : []));
     const print = await site("print", folder);
-    if (!isModel(name)) await this.#draw(name, folder, print);
+    if (guide) await this.#draw(name, folder, print);
     put(this.#shelf, name, folder, print);
     await site("index", this.#shelf);
     this.#forget(name);
@@ -285,6 +297,9 @@ export class Follow {
     if (!existsSync(path)) return;
     const index = readIndex(this.#shelf);
     const { designs } = this.#memory;
+    const stateOf = (place: string): DesignState =>
+      making.has(place) ? { kind: "making" } : (designs[place]?.state ?? { kind: "same" });
+    if (index.map) index.map.state = stateOf(MAP);
     for (const robot of index.robots) {
       // 메인의 모형에서 손볼 것을 알릴 데가 따로 없어 그 로봇의 가이드에 같이 싣는다
       const model = designs[`${robot.id}/${MODEL}`];
@@ -296,9 +311,8 @@ export class Follow {
       ];
       for (const guide of robot.guides) {
         const place = `${robot.id}/${guide.id}`;
-        const { state, remarks = [] } = designs[place] ?? {};
-        guide.state = making.has(place) ? { kind: "making" } : (state ?? { kind: "same" });
-        guide.remarks = [...remarks, ...odd];
+        guide.state = stateOf(place);
+        guide.remarks = [...(designs[place]?.remarks ?? []), ...odd];
         if (!guide.remarks.length) delete guide.remarks;
       }
     }
@@ -325,11 +339,18 @@ export class Follow {
   }
 }
 
+/** 전체 지도의 자리 */
+const MAP = "map";
 /** 메인에 세우는 모형의 자리 이름 */
 const MODEL = "model";
-const isModel = (place: string) => basename(place) === MODEL;
 /** 이 자리의 로봇의 모형 */
 const modelOf = (place: string) => `${place.split("/")[0]}/${MODEL}`;
+
+/** 길게 늘어놓은 까닭에서 읽을 한 줄: 마지막에 난 오류. Node는 그 뒤에 부른 자리와 제 판을 더 적는다 */
+function tail(error: unknown): string {
+  const lines = (error instanceof Error ? error.message : String(error)).trim().split(/\r?\n/);
+  return lines.findLast((line) => /^[\w.]*Error\b/.test(line)) ?? lines.at(-1)!;
+}
 
 /** 딸린 프로세스까지 모두 멈춘다 */
 function kill(child: ChildProcess): void {
@@ -379,7 +400,17 @@ if (import.meta.main) {
     // PC를 쓰는 일에 자리를 내준다. 부르는 프로그램들도 이것을 물려받는다
     setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
     try {
-      await new Follow({ program: SITE_DESIGN.split(" "), home: SITE_HOME, say }).run();
+      const { update } = await import("./task.ts");
+      // 새 코드를 못 받아도 하던 일은 한다
+      const fresh = await update().catch((error: unknown) => {
+        say(`새 코드를 받지 못했다: ${tail(error)}`);
+        return false;
+      });
+      if (fresh) say("새 코드를 받았다. 다음에는 그것으로 돈다");
+      else {
+        const map = [process.execPath, join(import.meta.dirname, "map", "draw.ts")];
+        await new Follow({ programs: [SITE_DESIGN.split(" "), map], home: SITE_HOME, say }).run();
+      }
     } catch (error) {
       say(`멈췄다: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
       process.exitCode = 1;

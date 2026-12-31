@@ -5,9 +5,10 @@ import { useParams } from "wouter";
 
 import type { GuideEntry, Index } from "../contract/index";
 import { type GuideBundle, loadGuide } from "../data/bundle";
-import { designOf } from "../data/design";
+import { designOf, toldOf } from "../data/design";
 import { catchUp } from "../data/link";
 import { guideKey } from "../data/progress";
+import { Fresh } from "../ui/Fresh";
 import { Missing } from "../ui/Missing";
 import { Assembly } from "./Assembly";
 
@@ -28,38 +29,21 @@ interface HeldProps {
 function Held({ robot, entry, step }: HeldProps) {
   const { id, now } = entry;
   const [print, setPrint] = useState(now.print);
-  const design = designOf(entry, print);
   useEffect(() => {
     // 새 판을 미리 받아 두면 누르자마자 바뀐다. 못 받으면 누를 때 다시 받는다
     if (now.print !== print) loadGuide(robot, id, now.print).catch(() => undefined);
   }, [robot, id, now.print, print]);
   return (
     <Opening key={print} {...{ robot, id, print, step }}>
-      {now.print !== print ? (
-        <button
-          type="button"
-          onClick={() => setPrint(now.print)}
-          className={`${PLACE} bg-accent font-[650] text-white`}
-        >
-          새 설계로 바꾸기
-        </button>
-      ) : (
-        design.kind !== "same" && (
-          <p
-            data-making={design.kind === "making" || undefined}
-            className={`${PLACE} bg-card font-[550] before:mr-2 before:size-2 before:rounded-full before:bg-current data-making:before:animate-beat`}
-          >
-            {design.text}
-          </p>
-        )
-      )}
+      <Fresh
+        change={
+          now.print === print ? null : { label: "새 설계로 바꾸기", act: () => setPrint(now.print) }
+        }
+        told={toldOf(designOf(entry, print))}
+      />
     </Opening>
   );
 }
-
-/** 화면 위 가운데. 좁은 화면에서는 이름과 단추 아래다 */
-const PLACE =
-  "absolute top-[clamp(0.875rem,2vw,1.875rem)] left-1/2 z-2 inline-flex h-10 -translate-x-1/2 animate-come items-center rounded-full px-5 text-[0.9375rem] whitespace-nowrap tall:top-16";
 
 interface OpeningProps {
   robot: string;

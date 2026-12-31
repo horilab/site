@@ -18,13 +18,13 @@
     "map": {
       "anyOf": [
         {
-          "$ref": "#/definitions/Edition"
+          "$ref": "#/definitions/MapEntry"
         },
         {
           "type": "null"
         }
       ],
-      "description": "전체 지도의 지금 판. 꼴은 6단계에서 정한다"
+      "description": "전체 지도. 아직 그린 것이 없으면 없다"
     }
   },
   "required": [
@@ -211,7 +211,29 @@
           "description": "설계와 다르다: 새 판을 만들지 못해 앞 판을 보이고 있거나, 새 판에 빠진 것이 있다"
         }
       ],
-      "description": "지금 판이 설계와 같은가"
+      "description": "지금 판이 설계(지도면 코드)와 같은가"
+    },
+    "MapEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "now": {
+          "$ref": "#/definitions/Edition"
+        },
+        "state": {
+          "description": "코드와 견준 상태",
+          "allOf": [
+            {
+              "$ref": "#/definitions/DesignState"
+            }
+          ]
+        }
+      },
+      "required": [
+        "now",
+        "state"
+      ],
+      "description": "전체 지도의 지금 판"
     }
   }
 }
