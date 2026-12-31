@@ -42,6 +42,16 @@ describe("정지 그림", () => {
   });
 });
 
+it("도는 자리가 없는 공구는 큰 그림에 서지 않는다: 쓰는 것에만 나온다", () => {
+  const loose: Step = { ...screw, tool: { ...screw.tool!, turns: [] } };
+  const { moves, tool } = still(loose);
+  expect(moves).toEqual([expect.objectContaining({ away: up(18), entered: 0 })]);
+  expect(tool).toBeNull();
+  const table = timetable(loose);
+  expect(table.end).toBe(table.entered);
+  expect(momentAt(loose, table, table.end)).toMatchObject({ tool: null, moves: [{ entered: 1 }] });
+});
+
 describe("움직임", () => {
   it.each(["servo-into-base", "lid-on-servo", "lid-screw", "lead-to-base"])(
     "%s: 떨어진 데서 시작해 제자리에서 끝난다",

@@ -190,6 +190,23 @@ describe("오가기", () => {
     expect(await page.run(outside)).toBe(0);
   });
 
+  it("주소창 때문에 더 낮은 폰에서도 준비물이 단추나 가장자리에 잘리지 않는다", async () => {
+    const page = await open(screw, { width: 390, height: 664 });
+    // 작은 가이드에는 준비물이 둘뿐이라 한 번씩 더 놓아 넷으로, 띄어 쓴 데가 없는 긴 이름으로 본다
+    const [low, right] = await page.run<[number, number]>(`(() => {
+      const list = document.querySelector("[aria-label='이번에 쓰는 것']");
+      list.append(...[...list.children].map((one) => one.cloneNode(true)));
+      const names = [...list.querySelectorAll("p")];
+      for (const name of names) name.firstChild.data = "일자십자드라이버";
+      const section = list.closest("section").getBoundingClientRect();
+      const all = [...list.children, ...names].map((one) => one.getBoundingClientRect());
+      const most = (side) => Math.max(...all.map((one) => one[side])) - section[side];
+      return [most("bottom"), most("right")];
+    })()`);
+    expect(low).toBeLessThanOrEqual(0);
+    expect(right).toBeLessThanOrEqual(0.5);
+  });
+
   it("메인에서 이어서 하기로 들어오고, 뒤로 가면 메인이다", async () => {
     const page = await open(screw);
     const home = await page.run<string>("location.origin");

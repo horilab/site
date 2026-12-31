@@ -311,7 +311,7 @@ export interface Tool {
    */
   short: number;
   /**
-   * 조이는 차례대로 나사마다 하나
+   * 조이는 차례대로 나사마다 하나. 비어 있으면 큰 그림에는 서지 않고 쓰는 것에만 나온다
    */
   turns: Turn[];
 }

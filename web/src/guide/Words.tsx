@@ -63,7 +63,8 @@ export function Words({ bench, walk, at, again, theme, onChapter, children }: Wo
         )}
         <ul
           aria-label="이번에 쓰는 것"
-          className="mt-[clamp(0.875rem,2.6dvh,1.75rem)] grid gap-0.5 tall:mt-2.5"
+          // 폰은 낮아서 셋부터는 조금 작게 둘씩 나란히 놓는다
+          className="mt-[clamp(0.875rem,2.6dvh,1.75rem)] grid gap-0.5 text-[1.3125rem]/[1.3] tall:mt-2.5 tall:has-[>:nth-child(3)]:grid-cols-2 tall:has-[>:nth-child(3)]:gap-x-3 tall:has-[>:nth-child(3)]:text-lg/[1.3] tall:has-[>:nth-child(3)]:[--pic:min(3.25rem,7dvh)]"
         >
           {step.uses.map((use, i) => (
             <Using key={i} use={use}>
@@ -98,16 +99,18 @@ export function Words({ bench, walk, at, again, theme, onChapter, children }: Wo
 function Using({ use, children }: { use: Use; children: ReactNode }) {
   const { main, sub, count } = wordsOf(use);
   return (
-    <li className="grid grid-cols-[auto_1fr] items-center gap-4.5">
+    <li className="grid grid-cols-[auto_1fr] items-center gap-4.5 tall:gap-3">
       {children}
-      <p className="text-[1.3125rem]/[1.3] font-[650] tracking-[-0.025em]">
+      <p className="font-[650] tracking-[-0.025em] wrap-anywhere">
         {main}
         {count && (
-          <b className="ml-[0.32em] align-[-0.06em] text-[2.125rem]/none font-bold tracking-[-0.04em] tabular-nums">
+          <b className="ml-[0.32em] align-[-0.06em] text-[1.62em]/none font-bold tracking-[-0.04em] tabular-nums">
             ×{count}
           </b>
         )}
-        {sub && <small className="block text-base/[1.35] font-medium text-mute">{sub}</small>}
+        {sub && (
+          <small className="block text-base/[1.35] font-medium text-balance text-mute">{sub}</small>
+        )}
       </p>
     </li>
   );

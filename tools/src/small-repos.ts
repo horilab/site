@@ -463,5 +463,6 @@ export async function smallRepos(folder: string): Promise<Given> {
     ]),
     records,
     before: [],
+    code: "작은 레포를 그리는 코드",
   };
 }

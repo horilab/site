@@ -316,6 +316,11 @@ describe("적은 것과 코드가 어긋나면 그것만 빼고 그리면서 알
     });
   });
 
+  it("그리는 코드의 커밋이 바뀌면 다시 그린다: 화면과 같이 쓰는 크기나 꾸러미만 바뀌어도", async () => {
+    expect(await look({ ...given, code: "다음 커밋" })).not.toBe(await look(given));
+    expect(await look({ ...given })).toBe(await look(given));
+  });
+
   it("못 그린 까닭은 표준 오류의 마지막 줄이다", () => {
     const { status, stderr } = spawnSync(
       process.execPath,

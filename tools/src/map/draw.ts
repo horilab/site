@@ -10,7 +10,7 @@
 // 지웠으면 앞 지도(SITE_HOME)의 흐름을 그대로 쓴다.
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
 import type { CodeInside } from "../../../web/src/contract/code.ts";
@@ -34,6 +34,8 @@ const PLACE = "map";
 
 /** 그릴 때 보는 것 */
 export interface Given {
+  /** 그리는 코드의 커밋 */
+  code: string;
   ground: Ground;
   /** 레포마다의 폴더 */
   folders: ReadonlyMap<string, string>;
@@ -67,19 +69,14 @@ function flowsIn(repo: Pick<Repo, "id" | "folder">): FlowTold[] {
   }
 }
 
-/** 무엇이 바뀌면 다시 그리나: 레포의 커밋, 흐름을 뽑을 기록, 그리는 코드 */
-export async function look({ folders, records }: Given): Promise<string> {
-  const hash = createHash("sha256");
+/** 무엇이 바뀌면 다시 그리나: 그리는 코드(땅의 그림 포함), 레포의 커밋, 흐름을 뽑을 기록 */
+export async function look({ code, folders, records }: Given): Promise<string> {
+  const hash = createHash("sha256").update(`${code}\n`);
   for (const [id, folder] of folders) {
     hash.update(`${id} ${await git(folder, "rev-parse", "HEAD")}\n`);
     for (const { record } of flowsIn({ id, folder }))
       hash.update(`${record} ${newest(records, record) ?? ""}\n`);
   }
-  for (const file of [
-    GROUND,
-    ...readdirSync(import.meta.dirname).map((name) => join(import.meta.dirname, name)),
-  ])
-    hash.update(readFileSync(file));
   return hash.digest("hex").slice(0, 16);
 }
 
@@ -208,6 +205,7 @@ async function given(own: [string, string][] = []): Promise<Given> {
   const ids = Object.keys(ground.repos).filter((id) => !own.some(([name]) => name === id));
   const last = SITE_HOME && nowIn(join(SITE_HOME, "bundles"), PLACE);
   return {
+    code: await git(ROOT, "rev-parse", "HEAD"),
     ground,
     folders: new Map([...(ids.length ? await pull(ids) : []), ...own]),
     records: SITE_RECORDS,
