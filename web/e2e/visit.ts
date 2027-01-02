@@ -10,17 +10,25 @@ import { DRAWN, openSite, type Site } from "../../tools/src/site";
 export { DRAWN };
 
 /**
- * 쪽마다 맨 먼저 돈다. busy는 그래픽 카드에 맡긴 일과 다음 장을 부른 수이고, alive는 그래픽 카드에 만들어 두고 치우지 않은
- * 자료의 수다
+ * 쪽마다 맨 먼저 돈다. busy는 그래픽 카드에 맡긴 일과 다음 장을 부른 수, owed는 불러 놓고 아직 그리지 않은 장, alive는 그래픽
+ * 카드에 만들어 두고 치우지 않은 자료의 수다
  */
 const COUNT = `
   window.busy = 0;
   const watch = (home, name, before) => {
     const real = home[name];
-    home[name] = function (...given) { return before.call(this, () => real.apply(this, given)); };
+    home[name] = function (...given) { return before.call(this, () => real.apply(this, given), ...given); };
   };
   const work = function (go) { window.busy++; return go(); };
-  watch(window, "requestAnimationFrame", work);
+  window.owed = new Set();
+  const next = window.requestAnimationFrame;
+  window.requestAnimationFrame = function (draw) {
+    window.busy++;
+    const at = next.call(window, (now) => { owed.delete(at); draw(now); });
+    owed.add(at);
+    return at;
+  };
+  watch(window, "cancelAnimationFrame", function (go, at) { owed.delete(at); return go(); });
   if (window.GPUDevice) {
     const kept = new Map();
     watch(GPUQueue.prototype, "submit", work);
@@ -91,12 +99,13 @@ export function visits(
   };
 }
 
-/** 다 겹쳐 멎을 때까지 */
+/** 다 겹쳐 멎을 때까지. PC가 바쁘면 장 사이가 벌어지므로, 불러 놓은 장이 남아 있으면 멎은 것이 아니다 */
 export async function still(page: Page): Promise<void> {
-  for (let before = -1, now = 0; before !== now;) {
-    before = now;
+  for (let before = -1; ;) {
     await sleep(200);
-    now = await page.run("busy");
+    const now: { left: number; busy: number } = await page.run("({ left: owed.size, busy })");
+    if (!now.left && now.busy === before) return;
+    before = now.busy;
   }
 }
 
