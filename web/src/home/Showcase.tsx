@@ -1,4 +1,5 @@
-// 메인의 3D 칸. 그림은 화면 전체에 깔리고, 로봇은 비워 둔 자리에 선다. 그 자리를 끌면 로봇이 돈다.
+// 메인의 3D 칸. 그림은 화면 전체에 깔리고, 로봇은 비워 둔 자리에 선다. 그 자리를 끌면 로봇이 돈다. 커서의 모양은 바꾸지 않는다:
+// 칸을 드나들 때마다 바뀌면 깜빡이는 것으로 보인다.
 
 import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
 
@@ -49,7 +50,7 @@ export function Showcase({ robots, shown, way, dark }: ShowcaseProps) {
       <div
         ref={spot}
         data-all={shown === null || undefined}
-        className="absolute inset-y-[7.5%] right-[3.5%] left-[40%] grid cursor-grab touch-pan-y place-items-center active:cursor-grabbing data-all:bottom-[14%] data-all:left-[34%] data-all:cursor-default tall:static tall:mb-[3.5dvh] tall:min-h-0 tall:flex-1"
+        className="absolute inset-y-[7.5%] right-[3.5%] left-[40%] grid touch-none place-items-center select-none data-all:bottom-[14%] data-all:left-[34%] tall:static tall:mb-[3.5dvh] tall:min-h-0 tall:flex-1"
       >
         {state === "failed" && <p className="text-mute">3D를 그리지 못했습니다</p>}
       </div>

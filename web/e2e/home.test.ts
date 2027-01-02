@@ -44,8 +44,42 @@ describe("메인", () => {
     expect(await page.run(CURRENT)).toBe(titles[0]);
   });
 
+  it("가리키는 곳을 따라가고, 마우스가 창을 나가면 제 모습으로 돌아간다", async () => {
+    const standing = await picture(page);
+    await page.mouse("move", 1000, 200);
+    expect((await picture(page)) === standing).toBe(false);
+    await page.run(`document.documentElement.dispatchEvent(new PointerEvent("pointerleave"))`);
+    expect((await picture(page)) === standing).toBe(true);
+  });
+
+  it("손가락 하나는 따라가고 둘로 밀면 돈다", async () => {
+    const standing = await picture(page);
+    const touch = (type: "Start" | "Move" | "End", ...xs: number[]) =>
+      page.send("Input.dispatchTouchEvent", {
+        type: `touch${type}`,
+        touchPoints: xs.map((x, id) => ({ x, y: 300, id })),
+      });
+    await touch("Start", 1000);
+    expect((await picture(page)) === standing).toBe(false);
+    await touch("End");
+    expect((await picture(page)) === standing).toBe(true);
+    await touch("Start", 700, 800);
+    await touch("Move", 760, 860);
+    await touch("End");
+    expect((await picture(page)) === standing).toBe(false);
+  });
+
+  it("글 쓰는 막대는 글을 쓰는 칸에만 선다", async () => {
+    // 브라우저의 커서 탐색이 켜져 있으면 누른 자리마다 막대가 서서 깜빡인다
+    const seen = (target: string) => page.run(`getComputedStyle(${target}).caretColor`);
+    for (const place of ["header a", "nav button", "canvas"])
+      expect(await seen(`document.querySelector("${place}")`)).toBe("rgba(0, 0, 0, 0)");
+    const box = `document.body.appendChild(document.createElement("textarea"))`;
+    expect(await seen(box)).not.toBe("rgba(0, 0, 0, 0)");
+  });
+
   it("끌면 돌고, 손을 떼면 그 자리에 멎는다", async () => {
-    // 가리키는 곳도 조금 따라가므로 같은 곳을 가리킨 그림끼리 견준다
+    // 가리키는 곳도 따라가므로 같은 곳을 가리킨 그림끼리 견준다
     const pointing = async () => {
       await page.mouse("move", 1000, 300);
       return picture(page);

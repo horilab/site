@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Model, Stance } from "../src/contract/model";
 import { Bag } from "../src/draw/bag";
 import { coarse } from "../src/draw/coarse";
-import { Figure, PIECES, STANDING, stanceAt } from "../src/draw/figure";
+import { Figure, leaning, PIECES } from "../src/draw/figure";
 import { CELLS, Lamps, ROW } from "../src/draw/lamps";
 import { models } from "./small";
 
@@ -14,7 +14,7 @@ const stood = (model: Model, stand: Stance): Model => ({ ...model, stand });
 /** 이 모습으로 섰을 때 차지하는 자리 */
 async function space(model: Model, shapes: ArrayBuffer, gathered = false): Promise<number[]> {
   const figure = await Figure.read(model, shapes, new Bag());
-  figure.set(STANDING, gathered);
+  figure.set({ stance: model.stand, yaw: 0, gathered });
   const { min, max } = new Box3().setFromPoints(figure.ends());
   return [...min.toArray(), ...max.toArray()];
 }
@@ -25,7 +25,10 @@ function near(found: number[], wanted: number[]): void {
 
 describe("관절각대로 세운다", () => {
   it("모두 0도면 곧게 선다", async () => {
-    near(await space(stood(arm.model, { pose: [0, 0] }), arm.shapes()), [-40, -40, 0, 40, 40, 250]);
+    const model = stood(arm.model, { pose: [0, 0] });
+    near(await space(model, arm.shapes()), [-40, -40, 0, 40, 40, 250]);
+    const { middle } = await Figure.read(model, arm.shapes(), new Bag());
+    near(middle.toArray(), [0, 0, 125]);
   });
 
   it("둘째 관절이 눕고 첫 관절이 그 쪽을 돌린다", async () => {
@@ -56,19 +59,19 @@ describe("관절각대로 세운다", () => {
   });
 });
 
-describe("모습을 섞는다", () => {
-  const at = (entered: number, across = 0, down = 0, yaw = 0) =>
-    stanceAt(arm.model, { entered, across, down, yaw });
-
-  it("들어온 만큼 들어올 때의 모습에서 서 있는 모습으로 간다", () => {
-    expect(at(0).pose).toEqual(arm.model.enter.pose);
-    expect(at(1).pose).toEqual(arm.model.stand.pose);
-    expect(at(0.5).pose).toEqual([20, 90]);
+describe("가리키는 쪽으로 간다", () => {
+  it("벗어난 만큼 옆과 아래의 모습을 더하고, 바로 가리키면 그대로 선다", () => {
+    expect(leaning(arm.model, 0, 0).pose).toEqual(arm.model.stand.pose);
+    expect(leaning(arm.model, 1, -1).pose).toEqual([28, 54]);
+    expect(leaning(car.model, -0.5, 1).turn).toEqual([0, 0, -3.5]);
   });
 
-  it("가리키는 곳과 끌어서 돌린 각을 더한다", () => {
-    expect(at(1, 1, -1).pose).toEqual([28, 54]);
-    expect(at(1, 0, 0, Math.PI / 2).turn).toEqual([0, 0, 90]);
+  it("끌어서 돌린 각은 간 자리에서 더 돈다", async () => {
+    const figure = await Figure.read(arm.model, arm.shapes(), new Bag());
+    const stance: Stance = { pose: [0, 90], at: [10, 0, 0] };
+    figure.set({ stance, yaw: Math.PI / 2 });
+    const { min, max } = new Box3().setFromPoints(figure.ends());
+    near([...min.toArray(), ...max.toArray()], [-30, -40, 0, 50, 90, 172]);
   });
 });
 

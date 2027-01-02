@@ -3,9 +3,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { Index } from "../src/contract/index";
+import type { Stance } from "../src/contract/model";
 import { designOf } from "../src/data/design";
 import { type Item, itemsOf, latestOf } from "../src/home/logic/items";
-import { approach, type Motion } from "../src/home/logic/motion";
+import { approach, Body, type Motion } from "../src/home/logic/motion";
 import { day, wordsOf } from "../src/home/logic/words";
 import { index } from "./small";
 
@@ -106,8 +107,8 @@ describe("설계와 견준 상태", () => {
 });
 
 describe("움직임", () => {
-  const start: Motion = { entered: 0, across: 0, down: 0, yaw: 0, night: 0, turned: 0 };
-  const goal: Motion = { entered: 1, across: 0.4, down: -0.2, yaw: 1, night: 1, turned: 1 };
+  const start: Motion = { yaw: 0, night: 0, turned: 0 };
+  const goal: Motion = { yaw: -2, night: 1, turned: 1 };
 
   it("장 사이가 길든 짧든 같은 때에 같은 자리에 있다", () => {
     const once = approach(start, goal, 0.2);
@@ -126,5 +127,60 @@ describe("움직임", () => {
     expect(now).toEqual(goal);
     // 3초 안에 멎는다. 멎지 않으면 가만히 있어도 계속 그린다
     expect(frames).toBeLessThan(180);
+  });
+});
+
+describe("로봇의 몸", () => {
+  const start: Stance = { pose: [0, 0, 0] };
+  const goal: Stance = { pose: [100, 30, 30], at: [40, 0, -10], turn: [0, 0, 20] };
+  const ahead: Stance = { pose: [20, 0, -14] };
+  /** 장마다의 모습, 멎을 때까지 */
+  const frames = (lead: Stance | null, gap = 1 / 60): Stance[] => {
+    const body = new Body(start, 3);
+    const seen: Stance[] = [];
+    while (body.step(goal, lead, gap)) seen.push(body.stance);
+    return seen;
+  };
+  const joint = (i: number) => (stance: Stance) => stance.pose![i]!;
+
+  it("장 사이가 길든 짧든 같은 때에 같은 자리에 있다", () => {
+    const [once, often] = [new Body(start, 3), new Body(start, 3)];
+    once.step(goal, null, 0.2);
+    for (let i = 0; i < 20; i++) often.step(goal, null, 0.01);
+    for (const key of ["pose", "at", "turn"] as const)
+      often.stance[key]!.forEach((value, i) => expect(value).toBeCloseTo(once.stance[key]![i]!, 6));
+  });
+
+  it.each([["그대로 갈 때", null] as const, ["먼저 돌아볼 때", ahead] as const])(
+    "%s, 3초 안에 정확히 그 모습으로 멎는다",
+    (_, lead) => {
+      const seen = frames(lead);
+      expect(seen.at(-1)).toEqual(goal);
+      expect(seen.length).toBeLessThan(180);
+    },
+  );
+
+  it("손 쪽이 받침 쪽보다 먼저 닿고, 조금 지나쳤다 돌아온다", () => {
+    const seen = frames(null);
+    const near = (i: number) => seen.findIndex((stance) => joint(i)(stance) > 0.9 * goal.pose![i]!);
+    expect(near(2)).toBeLessThan(near(0));
+    const most = Math.max(...seen.map(joint(2)));
+    expect(most).toBeGreaterThan(30);
+    expect(most).toBeLessThan(40);
+  });
+
+  it("첫 관절이 갈 길이 남은 동안 손목이 가는 쪽을 먼저 돌아본다", () => {
+    const [plain, led] = [frames(null), frames(ahead)];
+    expect(joint(2)(led[6]!)).toBeLessThan(joint(2)(plain[6]!) - 5);
+    // 받침 쪽 관절은 그대로 간다
+    expect(joint(0)(led[6]!)).toBe(joint(0)(plain[6]!));
+  });
+
+  it("움직임을 줄인 기기에서는 바로 선다", () => {
+    const body = new Body(start, 3);
+    body.step(goal, null, 0.1);
+    body.rest(goal);
+    expect(body.stance).toEqual(goal);
+    expect(body.step(goal, null, 0.1)).toBe(false);
   });
 });

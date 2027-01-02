@@ -1,6 +1,7 @@
 // 메인의 그림. 로봇 하나(또는 모두)를 사진관에 세우고, 빛을 조금씩 옮겨 가며 겹쳐 그린다.
 //
-// 움직이는 동안은 그림자를 한 번만 재고 몇 장만 겹쳐 바로 보이고, 멈추면 빛의 점을 옮겨 가며 계속 겹쳐 그늘을 곱게 한다.
+// 움직이는 동안은 몇 장만 겹쳐 바로 보인다. 멈추면 보이지 않는 곳에서 고운 그림을 끝까지 겹친 뒤, 보이던 그림과 천천히 바꾼다:
+// 겹치는 도중을 보이면 겉이 자글거리다 바뀐다.
 // 바닥에는 그림자와 함께 로봇이 비친다: 같은 모형을 바닥 아래로 뒤집어 한 번 더 그린다.
 
 import {
@@ -43,6 +44,7 @@ import {
   LessEqualCompare,
   LinearFilter,
   MathUtils,
+  Matrix4,
   Mesh,
   NearestFilter,
   NoBlending,
@@ -63,28 +65,32 @@ import {
   type WebGPURenderer,
 } from "three/webgpu";
 
-import type { Model } from "../contract/model";
+import type { Model, Stance } from "../contract/model";
 import { Backdrop } from "./backdrop";
 import { Bag } from "./bag";
-import { Figure, type Posture, STANDING } from "./figure";
+import { Figure, leaning } from "./figure";
 import type { Drawing } from "./frame";
 import { CELLS, Lamps, ROW } from "./lamps";
 import { Light, listed } from "./light";
 import type { Area } from "./moment";
 import { jitter, Pile } from "./pile";
 
-/** 정지 그림 한 장에 겹치는 수 */
+/** 고운 그림에 겹치는 수와, 멈춘 뒤 장마다 더하는 수 */
 const FULL = 112;
-/** 움직이는 동안 한 장에 겹치는 수와, 멈춘 뒤 장마다 더하는 수 */
-const QUICK = 4;
 const MORE = 2;
+/** 움직이는 동안 한 장에 겹치는 수 */
+const QUICK = 4;
+/** 고운 그림이 나타나는 시간과, 다시 움직일 때 사라지는 시간 [초] */
+const REFINE = { come: 0.6, go: 0.15 } as const;
+/** 가장자리를 재는 점의 수 (그림판의 칸마다) */
+const SAMPLES = 4;
 /** 그림자 판의 한 변 [칸] */
 const ATLAS = 2048;
 /**
- * 그늘을 흐리는 반지름 [그림자 판의 칸]. 움직이는 동안에는 빛의 칸마다 그늘이 하나씩 따로 보이므로 넓게 흐려 섞는다: 바닥은
- * 로봇에서 멀어 더 넓게 흐린다
+ * 그늘을 흐리는 반지름 [그림자 판의 칸]: 로봇의 겉과 바닥. 움직이는 동안에는 겹치는 수가 적어 그늘이 하나씩 따로 보이므로 넓게
+ * 흐려 섞는다: 바닥은 로봇에서 멀어 더 넓게 흐린다
  */
-const SOFT = { quick: 5, quickFloor: 20, still: 1.4 } as const;
+const SOFT = { quick: [3, 20], fine: [1.4, 1.4] } as const;
 
 /** 모두 모인 그림을 보는 쪽과 채우는 몫 */
 const GATHERED = { toward: [560, -1080, 470], fill: 0.95 } as const;
@@ -100,6 +106,12 @@ const SHADE = [0.85, 0.8] as const;
 /** 바닥에 떨어진 빛의 진하기와 그 밝기. 어두운 화면에서 검은 부품이 바탕에 묻히지 않게 한다 */
 const POOL = [0, 0.13] as const;
 const LIT = "#4f5356";
+
+/**
+ * 손을 뻗는 면: 로봇의 한가운데를 가리키면 앞으로 이만큼 나오고, 옆으로 이만큼 벗어나면 로봇의 바로 옆이다 (가장 멀리 뻗는 길이의
+ * 몫). 그리고 이보다 낮은 데로는 뻗지 않는다: 받침 둘레에는 손이 들어갈 자리가 없다
+ */
+const REACH = { ahead: 0.55, aside: 0.9, low: 0.36 } as const;
 
 /** 둘레 공 */
 interface Ball {
@@ -127,7 +139,9 @@ export class Studio implements Drawing {
   readonly #atlas: RenderTarget;
   readonly #one: RenderTarget;
   readonly #backdrop: Backdrop;
+  /** 움직이는 동안의 그림, 멈춘 뒤의 고운 그림, 넘길 때 밀려나는 옛 그림 */
   #now: Pile;
+  #fine: Pile;
   #old: Pile;
   readonly #casts = new Map<string, Cast>();
 
@@ -148,10 +162,14 @@ export class Studio implements Drawing {
   #area: Area | null = null;
   #offset: readonly [number, number] = [0, 0];
   #ratio = 1;
-  #posture = STANDING;
+  /** 로봇마다의 모습(없으면 서 있다)과, 끌어서 돌린 각 */
+  #stances: ReadonlyMap<string, Stance> = new Map();
+  #yaw = 0;
   #ball: Ball = { center: new Vector3(), radius: 1 };
+  /** 고운 그림에 겹친 수와, 그것이 보이는 몫 (0 ~ 1) */
   #drawn = 0;
-  #quick = QUICK;
+  #refined = 0;
+  #last = 0;
 
   constructor(renderer: WebGPURenderer) {
     this.#renderer = renderer;
@@ -168,11 +186,14 @@ export class Studio implements Drawing {
     this.#light = new Light(this.#lamps, depth);
 
     const nearest = { minFilter: NearestFilter, magFilter: NearestFilter } as const;
-    this.#one = bag.keep(new RenderTarget(1, 1, { ...nearest, type: HalfFloatType }));
+    this.#one = bag.keep(
+      new RenderTarget(1, 1, { ...nearest, type: HalfFloatType, samples: SAMPLES }),
+    );
     const sheet = texture(this.#one.texture).load(ivec2(screenCoordinate));
     const type = renderer.hasFeature("float32-blendable") ? FloatType : HalfFloatType;
-    [this.#now, this.#old] = [new Pile(sheet, bag, type), new Pile(sheet, bag, type)];
-    this.#backdrop = new Backdrop(this.#now.picture, this.#old.picture, bag);
+    const pile = () => new Pile(sheet, bag, type);
+    [this.#now, this.#fine, this.#old] = [pile(), pile(), pile()];
+    this.#backdrop = new Backdrop(this.#now.picture, bag);
     this.#scene.add(this.#ground());
   }
 
@@ -200,10 +221,11 @@ export class Studio implements Drawing {
       number,
       number,
     ];
-    if (width !== this.#one.width || height !== this.#one.height)
-      for (const target of [this.#one, this.#now, this.#old])
-        if (target instanceof Pile) target.size(width, height);
-        else target.setSize(width, height);
+    if (width !== this.#one.width || height !== this.#one.height) {
+      this.#one.setSize(width, height);
+      for (const pile of [this.#now, this.#fine, this.#old]) pile.size(width, height);
+      this.#refined = 0;
+    }
     this.#area = area;
     this.#ratio = ratio;
     this.#backdrop.place(area);
@@ -213,24 +235,68 @@ export class Studio implements Drawing {
   /** 로봇 하나를 보이거나(이름) 모두 모은다(null). 지금 그림은 옛 그림으로 남아 넘길 때 쓴다 */
   show(id: string | null): void {
     this.#shown = id;
-    [this.#now, this.#old] = [this.#old, this.#now];
+    if (this.#refined > 0.5) [this.#fine, this.#old] = [this.#old, this.#fine];
+    else [this.#now, this.#old] = [this.#old, this.#now];
+    this.#refined = 0;
     this.#choose();
   }
 
-  /** 로봇의 모습 */
-  pose(posture: Posture): void {
-    this.#posture = posture;
-    this.#set(posture);
+  /** 로봇마다의 모습과, 끌어서 돌린 각 [rad] */
+  pose(stances: ReadonlyMap<string, Stance>, yaw: number): void {
+    this.#stances = stances;
+    this.#yaw = yaw;
+    this.#set();
   }
 
-  #set(posture: Posture): void {
-    const ends = new Box3();
+  #set(standing = false): void {
     const points: Vector3[] = [];
     for (const { figure } of this.#visible()) {
-      figure.set(posture, this.#shown === null);
+      const { model } = figure;
+      const stance = (!standing && this.#stances.get(model.robot)) || model.stand;
+      const yaw = standing ? 0 : this.#yaw;
+      figure.set({ stance, yaw, gathered: this.#shown === null });
       points.push(...figure.ends());
     }
-    if (points.length) this.#ball = ballOf(points, ends);
+    if (points.length) this.#ball = ballOf(points, new Box3());
+  }
+
+  /** 화면의 이 자리를 가리킬 때 로봇이 갈 모습. 팔은 손끝을 그리로 뻗고, 팔이 아닌 것은 그쪽으로 간다 */
+  toward(id: string, [x, y]: readonly [number, number]): Stance | null {
+    const cast = this.#casts.get(id);
+    if (!cast || !this.#area) return null;
+    const { model, arm, home, middle } = cast.figure;
+    const { width, height, left, right, top, bottom } = this.#area;
+    const camera = this.#camera;
+    camera.setViewOffset(width, height, ...this.#offset, width, height);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    const root = new Matrix4().makeRotationZ(this.#yaw);
+    if (this.#shown === null) root.premultiply(home);
+
+    // 로봇이 서 있는 자리에서 벗어난 만큼 간다: 로봇을 바로 가리키면 그대로 서 있다
+    const own = middle.clone().applyMatrix4(root).project(camera);
+    const share = (at: number, whole: number, mine: number, room: number) =>
+      MathUtils.clamp(((at / whole) * 2 - 1 - mine) / (room / whole), -1, 1);
+    const aside = share(x, width, own.x, right - left);
+    const look = leaning(model, arm ? 0 : aside, share(y, height, -own.y, bottom - top));
+    if (!arm) return look;
+
+    // 손은 그림의 자리 안에서만 움직인다: 글 위로 나가지 않는다
+    const [across, along] = [MathUtils.clamp(x, left, right), MathUtils.clamp(y, top, bottom)];
+    const from = camera.position;
+    const ray = new Vector3((across / width) * 2 - 1, 1 - (along / height) * 2, 0.5)
+      .unproject(camera)
+      .sub(from);
+    const foot = new Vector3().setFromMatrixPosition(root);
+    const long = arm.long * root.getMaxScaleOnAxis();
+    const out = from.clone().sub(foot).setZ(0).normalize();
+    const at = (ahead: number) =>
+      from.clone().addScaledVector(ray, (ahead - from.clone().sub(foot).dot(out)) / ray.dot(out));
+    const beside = at(0).sub(foot).cross(out).z / (REACH.aside * long);
+    const to = at(REACH.ahead * long * Math.max(0, 1 - beside * beside));
+    to.applyMatrix4(root.invert());
+    to.z = Math.max(to.z, REACH.low * arm.long);
+    return { ...look, pose: arm.reach(look.pose ?? [], to) };
   }
 
   /** 밝은 화면(0)과 어두운 화면(1) 사이 */
@@ -250,19 +316,40 @@ export class Studio implements Drawing {
   }
 
   first(share: number): void {
+    if (!this.#area) return;
     this.#drawn = 0;
-    this.#quick = Math.max(1, Math.round(QUICK * share));
+    const count = Math.max(1, Math.round(QUICK * share));
     this.#reflect(share >= MIRRORED);
-    this.#shots(this.#quick);
+    for (let i = 0; i < count; i++) this.#shot(this.#now, i, SOFT.quick);
     this.#reflect(true);
+    this.#present(-1 / REFINE.go);
   }
 
   more(): void {
-    this.#shots(Math.min(MORE, FULL - this.#drawn));
+    if (!this.#area) return;
+    // 보이는 그림 위에는 겹치지 않는다: 앞의 고운 그림이 사라진 뒤에 새로 겹친다
+    if (!this.#drawn && this.#refined) this.#present(-1 / REFINE.go);
+    for (let k = 0; k < MORE && !this.#refined && this.#drawn < FULL; k++)
+      this.#shot(this.#fine, this.#drawn++, SOFT.fine);
+    if (this.#drawn >= FULL) this.#present(1 / REFINE.come);
   }
 
   get finished(): boolean {
-    return this.#drawn >= FULL;
+    return this.#drawn >= FULL && this.#refined >= 1;
+  }
+
+  /** 화면에 올린다. speed: 고운 그림이 나타나는(음수면 사라지는) 빠르기 [1/초] */
+  #present(speed: number): void {
+    const now = performance.now();
+    const gap = Math.min((now - this.#last) / 1000, 0.05);
+    this.#last = now;
+    this.#refined = MathUtils.clamp(this.#refined + gap * speed, 0, 1);
+    this.#backdrop.refined.value = MathUtils.smoothstep(this.#refined, 0, 1);
+    this.#backdrop.show(this.#renderer, {
+      now: this.#now.picture,
+      fine: this.#fine.picture,
+      old: this.#old.picture,
+    });
   }
 
   #reflect(on: boolean): void {
@@ -288,7 +375,7 @@ export class Studio implements Drawing {
     if (!this.#area || !casts.length) return;
     const { width, height, left, right, top, bottom } = this.#area;
     const { toward, fill } = this.#shown === null ? GATHERED : casts[0]!.figure.model.view;
-    this.#set(STANDING);
+    this.#set(true);
     const points = casts.flatMap(({ figure }) => figure.ends());
     const out = new Vector3(...toward).normalize();
     const side = new Vector3().crossVectors(this.#camera.up, out).normalize();
@@ -319,26 +406,18 @@ export class Studio implements Drawing {
     this.#lamps.stand(middleOf, radius, out);
     this.dim(this.#backdrop.night.value);
     this.#floor.value.set(middleOf.x, middleOf.y, radius, this.#shown === null ? 1 : 0);
-    this.#set(this.#posture);
+    this.#set();
   }
 
-  #shots(count: number): void {
-    if (!this.#area) return;
-    for (let k = 0; k < count; k++) this.#shot(this.#drawn++);
-    this.#backdrop.show(this.#renderer, this.#now.picture, this.#old.picture);
-  }
-
-  #shot(i: number): void {
+  /** i번째 장을 그려 pile에 겹친다. 장마다 빛의 점을 옮겨 그림자를 새로 잰다 */
+  #shot(pile: Pile, i: number, [soft, softFloor]: readonly [number, number]): void {
     const renderer = this.#renderer;
-    const round = Math.max(0, i - this.#quick + 1);
     renderer.autoClear = true;
-    if (i === 0 || round > 0) {
-      this.#lamps.aim(round, this.#ball);
-      renderer.setRenderTarget(this.#atlas);
-      renderer.render(this.#shadowScene, this.#camera);
-    }
-    this.#light.soft.value = round ? SOFT.still : SOFT.quick;
-    this.#light.softFloor.value = round ? SOFT.still : SOFT.quickFloor;
+    this.#lamps.aim(i, this.#ball);
+    renderer.setRenderTarget(this.#atlas);
+    renderer.render(this.#shadowScene, this.#camera);
+    this.#light.soft.value = soft;
+    this.#light.softFloor.value = softFloor;
     this.#light.turn.value = i * 2.399963;
     this.#light.grain.value = (2.3 * this.#ball.radius * ROW) / ATLAS;
 
@@ -352,7 +431,7 @@ export class Studio implements Drawing {
     this.#smear.value.set(across * 0.07, along * 0.16);
     renderer.setRenderTarget(this.#one);
     renderer.render(this.#scene, this.#camera);
-    this.#now.add(renderer, i);
+    pile.add(renderer, i);
   }
 
   /** 모형 하나를 그리는 것들: 그대로, 바닥에 비친 것, 비치는 조각, 그리고 그림자를 재는 것 */

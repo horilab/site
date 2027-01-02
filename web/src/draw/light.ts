@@ -13,14 +13,12 @@ import {
   float,
   Fn,
   greaterThan,
-  interleavedGradientNoise,
   Loop,
   max,
   min,
   mix,
   normalize,
   reflect,
-  screenCoordinate,
   select,
   sqrt,
   step,
@@ -36,8 +34,8 @@ import { Color, type DepthTexture, type Node } from "three/webgpu";
 
 import { CELLS, type Lamps, ROW } from "./lamps";
 
-/** 그늘을 한 번에 읽는 수 */
-const TAPS = 2;
+/** 그늘을 한 번에 읽는 수: 로봇의 겉과 바닥 */
+const TAPS = { body: 2, floor: 5 } as const;
 /** 금속이 아닌 겉이 바로 보는 쪽으로 되비추는 몫. 플라스틱(0.04)보다 크게 두어 검은 부품의 굴곡이 드러나게 한다 */
 const GLOSS = 0.08;
 /** 빛이 모두 가려진 곳에도 남는 둘레의 빛 */
@@ -73,7 +71,7 @@ export class Light {
   /** 그늘을 흐리는 반지름 [그림자 판의 칸]: 로봇의 겉과 바닥 */
   readonly soft = uniform(2);
   readonly softFloor = uniform(2);
-  /** 겹칠 때마다 바꾸는 무늬의 각 [rad] */
+  /** 그늘을 읽는 무늬의 각 [rad]. 겹칠 때마다 바꾼다. 화면의 칸마다 다르게 두지 않는다: 겉이 모래알처럼 보인다 */
   readonly turn = uniform(0);
   /** 그림자 판의 칸 하나가 몇 mm인가 (로봇의 가운데에서) */
   readonly grain = uniform(2);
@@ -117,7 +115,6 @@ export class Light {
       const facing = clamp(dot(normal, toEye), 0.001, 1).toVar();
       const away = reflect(toEye.negate(), normal).toVar();
       const blur = rough.mul(rough).mul(2).toVar();
-      const angle = this.#angle().toVar();
       const spread = vec3(0).toVar();
       const shine = vec3(0).toVar();
       const open = float(0).toVar();
@@ -125,7 +122,7 @@ export class Light {
       const near = at.add(normal.mul(this.grain.mul(this.soft.add(1)))).toVar();
 
       Loop(CELLS, ({ i }) => {
-        const seen = this.#seen(i, near, angle, this.soft).toVar();
+        const seen = this.#seen(i, near, this.soft, TAPS.body).toVar();
         const light = glow(i).toVar();
         const wide = right(i).toVar();
         const tall = rise(i).toVar();
@@ -160,7 +157,6 @@ export class Light {
     const { right, rise, glow } = this.#cells;
     return Fn(() => {
       const up = vec3(0, 0, 1);
-      const angle = this.#angle().toVar();
       const all = float(0).toVar();
       const lost = float(0).toVar();
       Loop(CELLS, ({ i }) => {
@@ -168,7 +164,7 @@ export class Light {
         const out = cross(right(i).xyz, rise(i).xyz);
         const power = this.#reach(i, at, up, out).mul(light.w).mul(light.y).toVar();
         all.addAssign(power);
-        lost.addAssign(power.mul(this.#seen(i, at, angle, this.softFloor).oneMinus()));
+        lost.addAssign(power.mul(this.#seen(i, at, this.softFloor, TAPS.floor).oneMinus()));
       });
       return vec2(lost.div(all), all.sub(lost));
     })();
@@ -192,24 +188,17 @@ export class Light {
     return landed.div(square.mul(square));
   }
 
-  /** 화면의 칸마다, 겹칠 때마다 달라지는 각 */
-  #angle(): F {
-    return interleavedGradientNoise(screenCoordinate)
-      .mul(Math.PI * 2)
-      .add(this.turn);
-  }
-
   /** 이 자리가 i번째 칸의 점을 보나 (0 ~ 1) */
-  #seen(i: Node<"int">, at: V3, angle: F, soft: F): F {
+  #seen(i: Node<"int">, at: V3, soft: F, taps: number): F {
     const place = this.#cells.space(i).mul(vec4(at, 1)).toVar();
     const flat = place.xyz.div(place.w).toVar();
     const uv = vec2(flat.x.mul(0.5).add(0.5), flat.y.mul(-0.5).add(0.5)).toVar();
     const side = float(this.#shadows.image.width);
     const lit = float(0).toVar();
-    for (let k = 0; k < TAPS; k++) {
-      const shift = vogelDiskSample(float(k), float(TAPS), angle.add(float(i))).mul(soft);
+    for (let k = 0; k < taps; k++) {
+      const shift = vogelDiskSample(float(k), float(taps), this.turn.add(float(i))).mul(soft);
       const tap = texture(this.#shadows, uv.add(shift.div(side))).compare(min(flat.z, 1) as F);
-      lit.addAssign((tap as unknown as Node<"vec4">).x.div(TAPS));
+      lit.addAssign((tap as unknown as Node<"vec4">).x.div(taps));
     }
     // 제 칸의 밖이면 로봇에 가려질 수 없는 자리다
     const column = float(i.mod(ROW));

@@ -1,4 +1,4 @@
-// 메인에 세우는 모형 하나. `model.glb`를 풀어 한 덩어리로 묶고, 관절각에서 조각마다의 자리를 셈한다.
+// 메인에 세우는 모형 하나. `model.glb`를 풀어 한 덩어리로 묶고, 모습(관절각과 자리)에서 조각마다의 자리를 셈한다.
 //
 // 점은 받은 칸(16비트) 그대로 그래픽 카드에 올린다. 점마다 넷째 칸에 조각의 번호가 있고, 셰이더가 그 조각의 행렬 하나로 mm로 풀어
 // 제자리에 놓는다. 그래서 관절이 움직여도 바뀌는 것은 행렬뿐이고, 로봇 하나를 한 번에 그린다.
@@ -19,6 +19,7 @@ import {
 } from "three/webgpu";
 
 import type { Model, ModelLook, Stance, Vec3 } from "../contract/model";
+import { Arm, Joints } from "./arm";
 import type { Bag } from "./bag";
 import { coarse } from "./coarse";
 import { unpack } from "./unpack";
@@ -59,18 +60,14 @@ export interface Shape {
   coarse: BufferGeometry;
 }
 
-/** 모형이 지금 어떤 모습인가 */
-export interface Posture {
-  /** 들어온 만큼. 0이 들어올 때의 모습이고 1이 서 있는 모습이다 */
-  entered: number;
-  /** 가리키는 곳. 화면 가운데가 0이고 오른쪽 끝과 아래 끝이 1이다 */
-  across: number;
-  down: number;
+/** 모형을 놓는 법 */
+export interface Standing {
+  stance: Stance;
   /** 끌어서 돌린 각 [rad] */
   yaw: number;
+  /** 모두 모인 그림에서 제가 설 자리에 놓는다 */
+  gathered?: boolean;
 }
-
-export const STANDING: Posture = { entered: 1, across: 0, down: 0, yaw: 0 };
 
 /** 조각의 가장 먼 점을 찾는 열세 쪽: 축 셋, 면의 대각선 여섯, 귀퉁이 넷 (맞은편은 같이 찾는다) */
 const SIDES = [-1, 0, 1]
@@ -90,7 +87,11 @@ export class Figure {
   readonly #unpacked: Matrix4[];
   /** 조각마다 바깥 점들 (눌린 칸). 모형이 차지하는 자리를 이것으로 잰다 */
   readonly #ends: Vector3[][];
-  readonly #joints: { axis: Vector3; to: Matrix4; back: Matrix4; zero: Matrix4 }[];
+  readonly #joints: Joints;
+  /** 손끝을 뻗을 수 있는 팔이면 그 팔 */
+  readonly arm: Arm | null;
+  /** 서 있는 모습의 한가운데 [mm] */
+  readonly middle: Vector3;
 
   static async read(model: Model, data: ArrayBuffer, bag: Bag): Promise<Figure> {
     const find = await unpack(data);
@@ -104,12 +105,7 @@ export class Figure {
   private constructor(model: Model, meshes: Mesh[], bag: Bag) {
     if (meshes.length > PIECES) throw new Error(`${model.title}의 조각이 ${PIECES}개를 넘는다`);
     this.model = model;
-    this.#joints = (model.joints ?? []).map(({ center: [x, y, z], axis, zero }) => ({
-      axis: new Vector3(...axis),
-      to: new Matrix4().makeTranslation(x, y, z),
-      back: new Matrix4().makeTranslation(-x, -y, -z),
-      zero: new Matrix4().fromArray(zero).transpose(),
-    }));
+    this.#joints = new Joints(model.joints);
     const full = new Matrix4().makeScale(FULL_SCALE, FULL_SCALE, FULL_SCALE);
     this.#unpacked = meshes.map((mesh) => mesh.matrixWorld.clone().multiply(full));
     model.pieces.forEach(({ look }, i) => {
@@ -122,9 +118,12 @@ export class Figure {
       CLEAR.has(model.pieces[i]!.look),
     );
     this.#ends = meshes.map((_, i) => farthest(position, starts[i]!, starts[i + 1]!));
-    this.set(STANDING);
+    this.set({ stance: model.stand, yaw: 0 });
+    this.arm = Arm.of(this.#joints, model.stand.pose ?? [], this.#tip());
 
-    const grain = new Box3().setFromPoints(this.ends()).getSize(new Vector3()).length() / 2 / GRAIN;
+    const box = new Box3().setFromPoints(this.ends());
+    this.middle = box.getCenter(new Vector3());
+    const grain = box.getSize(new Vector3()).length() / 2 / GRAIN;
     const steps = meshes.map((mesh) => grain / mesh.matrixWorld.getMaxScaleOnAxis());
     const attributes = {
       position: new BufferAttribute(position, 4, true),
@@ -143,25 +142,39 @@ export class Figure {
     this.clear = clear.length ? shape(clear) : null;
   }
 
-  /** 이 모습으로 놓는다. 모일 때는 다 선 채로 제가 설 자리에 놓는다 */
-  set(posture: Posture, gathered = false): void {
-    const { pose = [], at = [0, 0, 0], turn = [0, 0, 0] } = stanceAt(this.model, posture);
-    const root = placed(at, turn, 1);
-    if (gathered) {
-      const { gather } = this.model;
-      root.premultiply(placed(gather.at, [0, 0, gather.turn], gather.scale));
-    }
-    const links = [root];
-    const turns: Matrix4[] = [];
-    this.#joints.forEach(({ axis, to, back, zero }, i) => {
-      const spin = new Matrix4().makeRotationAxis(axis, MathUtils.degToRad(pose[i] ?? 0));
-      const turned = links[i]!.clone().multiply(to).multiply(spin).multiply(back);
-      turns.push(turned);
-      links.push(turned.clone().multiply(zero));
-    });
+  /** 이 모습으로 놓는다 */
+  set({ stance, yaw, gathered = false }: Standing): void {
+    const { pose = [], at = [0, 0, 0], turn: [x, y, z] = [0, 0, 0] } = stance;
+    const root = placed(at, [x, y, z + MathUtils.radToDeg(yaw)], 1);
+    if (gathered) root.premultiply(this.home);
+    const { links, turns } = this.#joints.place(pose, root);
     this.model.pieces.forEach(({ link, turns: ahead }, i) => {
       this.places[i]!.multiplyMatrices((ahead ? turns : links)[link]!, this.#unpacked[i]!);
     });
+  }
+
+  /** 모두 모인 그림에서 제가 설 자리 */
+  get home(): Matrix4 {
+    const { at, turn, scale } = this.model.gather;
+    return placed(at, [0, 0, turn], scale);
+  }
+
+  /** 맨 끝 관절의 축을 따라 가장 멀리 나온 자리. 맨 끝 링크의 좌표이고, 처음 선 모습에서 한 번 잰다 */
+  #tip(): Vector3 {
+    const last = this.#joints.count;
+    const { links } = this.#joints.place(this.model.stand.pose ?? []);
+    const end = this.#joints.axes({ links, turns: [] }).at(-1);
+    if (!end) return new Vector3();
+    const own = this.model.pieces.flatMap(({ link, turns }, i) =>
+      link + Number(turns ?? false) === last ? [i] : [],
+    );
+    const far = (i: number) =>
+      this.#ends[i]!.map((at) =>
+        at.clone().applyMatrix4(this.places[i]!).sub(end.center).dot(end.axis),
+      );
+    const along = own.flatMap(far).reduce((a, b) => (Math.abs(a) > Math.abs(b) ? a : b), 0);
+    const tip = end.center.addScaledVector(end.axis, along);
+    return tip.applyMatrix4(links.at(-1)!.clone().invert());
   }
 
   /** 지금 모습의 바깥 점들 [mm] */
@@ -172,21 +185,18 @@ export class Figure {
   }
 }
 
-/** 모습을 섞는다: 들어오는 모습에서 서 있는 모습으로 가고, 가리키는 곳을 조금씩 따라간다 */
-export function stanceAt(model: Model, { entered, across, down, yaw }: Posture): Stance {
+/** 가리키는 쪽으로 간 모습. 서 있는 자리가 0이고, 오른쪽과 아래로 끝까지 가면 1이다 */
+export function leaning(
+  { stand, across, down, joints = [] }: Model,
+  aside: number,
+  low: number,
+): Stance {
   const mix = (key: keyof Stance, i: number): number => {
     const of = (stance: Stance) => stance[key]?.[i] ?? 0;
-    const start = of(model.enter);
-    const come = start + (of(model.stand) - start) * entered;
-    return come + of(model.across) * across + of(model.down) * down;
+    return of(stand) + of(across) * aside + of(down) * low;
   };
   const three = (key: keyof Stance): Vec3 => [mix(key, 0), mix(key, 1), mix(key, 2)];
-  const [x, y, z] = three("turn");
-  return {
-    pose: (model.joints ?? []).map((_, i) => mix("pose", i)),
-    at: three("at"),
-    turn: [x, y, z + MathUtils.radToDeg(yaw)],
-  };
+  return { pose: joints.map((_, i) => mix("pose", i)), at: three("at"), turn: three("turn") };
 }
 
 /** 자리 [mm], 돌린 각 [도], 배율로 놓는 행렬 */

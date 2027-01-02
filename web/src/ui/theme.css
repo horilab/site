@@ -109,6 +109,14 @@
     word-break: keep-all;
     -webkit-font-smoothing: antialiased;
   }
+  /* 글을 쓰는 칸이 아니면 글자 막대(|)를 보이지 않는다: 브라우저의 커서 탐색(F7)이 켜져 있으면 누른 자리마다 서서 깜빡인다 */
+  :root {
+    caret-color: transparent;
+  }
+  input,
+  textarea {
+    caret-color: auto;
+  }
   button {
     cursor: pointer;
   }
