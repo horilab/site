@@ -97,13 +97,14 @@ export const SPANNED = 0.9;
 export function linesOf(step: Step, ways: Way[], { still, moment }: Now, screen: Screen): Line[] {
   const { scale } = screen.room;
   const lines: Line[] = [];
+  const { removes } = step;
 
   if (moment.turned === 1) {
     ways.forEach((way, i) => {
       if (!way || moment.moves[i]!.entered > ENTERED) return;
       const points = way.map((point) => screen.project(point));
       if (apart(points[0]!, points.at(-1)!) < LEAST * scale) return;
-      lines.push(arrow("way", points, scale));
+      lines.push(arrow("way", removes ? points.reverse() : points, scale));
     });
   }
   if (moment.tool) lines.push(...turning(step, moment.tool, still, screen));
@@ -146,7 +147,7 @@ function tipOf(end: Vec2, toward: Vec2, size: number): Tip {
   return [end, shift(base, side, size * 0.55), shift(base, side, size * -0.55)];
 }
 
-/** 렌치의 끝이 지나는 자리와 도는 쪽(시계 방향). 다 못 도는 자리는 도는 만큼만 굵게 긋고 나머지는 점선이다 */
+/** 렌치의 끝이 지나는 자리와 도는 쪽(시계 방향, 풀 때는 거꾸로). 다 못 도는 자리는 도는 만큼만 굵게 긋고 나머지는 점선이다 */
 function turning(step: Step, tool: ToolMoment, still: boolean, screen: Screen): Line[] {
   const { kind, long, short, turns } = step.tool!;
   const { at, axis, zero, from, arc } = turns[tool.turn]!;
@@ -160,6 +161,10 @@ function turning(step: Step, tool: ToolMoment, still: boolean, screen: Screen): 
   const start = still ? tool.angle : from;
   const [a, b] = whole ? [start + 330, start + 40] : [from + arc, from];
   const lines: Line[] = whole ? [] : [{ kind: "rest", points: between(a, from + 360), tips: [] }];
-  const head = tipOf(on(b), on(b + 9), HEAD.turn * screen.room.scale);
-  return [...lines, { kind: "turn", points: between(a, b + 6), tips: [head] }];
+  // 화살촉은 b에 있다. 풀 때는 반대쪽 끝에 단다
+  const size = HEAD.turn * screen.room.scale;
+  const turn = step.removes
+    ? { points: between(b, a - 6), tips: [tipOf(on(a), on(a - 9), size)] }
+    : { points: between(a, b + 6), tips: [tipOf(on(b), on(b + 9), size)] };
+  return [...lines, { kind: "turn", ...turn }];
 }

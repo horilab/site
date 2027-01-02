@@ -70,6 +70,9 @@ pub fn step(seen: &Seen, now: OffsetDateTime) -> String {
         let uses: Vec<String> = step.uses.iter().map(used).collect();
         text.line(&format!("이번에 쓰는 것: {}", uses.join(", ")));
     }
+    if step.removes {
+        text.line("떼는 단계다: 그림의 화살표는 빠져나오는 쪽이다");
+    }
     if step.flips {
         text.line("앞 단계에서 손에 든 것을 뒤집어 이어 간다");
     }

@@ -90,6 +90,22 @@ describe("움직임", () => {
     ]);
   });
 
+  it("떼는 단계는 거꾸로 간다: 제자리에서 풀고, 길을 따라 빠져나온다", () => {
+    const off: Step = { ...three, removes: true, flips: true };
+    const table = timetable(off);
+    const heights = (t: number) => momentAt(off, table, t).moves.map((move) => move.away[2]);
+    expect(heights(table.apart).every((away) => away < 0.01)).toBe(true);
+    expect(heights(table.end)).toEqual([18, 18, 18]);
+    expect(heights(table.rest)).toEqual([18, 18, 18]);
+    // 마지막에 조인 것부터 푼다
+    const loose = momentAt(off, table, table.apart + 0.99 * table.perTurn);
+    expect(loose.tool!.turn).toBe(2);
+    expect(loose.moves.map((move) => move.away[2] > HOOKED * 0.9)).toEqual([false, false, true]);
+    // 뒤집기는 떼기 앞에 한다
+    expect(momentAt(off, table, 0).turned).toBe(0);
+    expect(momentAt(off, table, table.apart).turned).toBe(1);
+  });
+
   it("뒤집는 단계는 앞 단계의 방향에서 시작한다", () => {
     const table = timetable(wire);
     expect(momentAt(wire, table, 0).turned).toBe(0);

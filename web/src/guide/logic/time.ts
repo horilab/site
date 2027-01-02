@@ -1,7 +1,7 @@
 // 움직임의 시간표와, 어느 순간에 무엇이 어디 있는지. 숫자만 셈한다.
 //
 // 기본은 정지 그림이다: 이번 것은 끼우기 전의 자리에 떠 있고, 나사는 첫째만 렌치가 돌리는 중이다. 움직임은 눌렀을 때만
-// 한 번 돈다: (뒤집기) → 끼우기 → 선 지나가기 → 차례대로 조이기.
+// 한 번 돈다: (뒤집기) → 끼우기 → 선 지나가기 → 차례대로 조이기. 떼는 단계는 그 거꾸로다: 차례대로 풀기 → 빼기.
 
 import type { Leg, Step, Vec3 } from "../../contract/guide";
 import type { Moment, MoveMoment, ToolMoment } from "../../draw/moment";
@@ -110,6 +110,12 @@ export function still(step: Step): Moment {
 
 /** 움직임을 시작하고 t초가 지난 순간 */
 export function momentAt(step: Step, table: Timetable, t: number): Moment {
+  const turned = step.flips ? cubic(t / table.apart) : 1;
+  return { ...inward(step, table, step.removes ? table.apart + table.end - t : t), turned };
+}
+
+/** 끼우는 움직임의 t초 */
+function inward(step: Step, table: Timetable, t: number): Omit<Moment, "turned"> {
   const { tool } = step;
   const tightenedAt = (turn: number) =>
     smooth((t - table.turn - (turn + 0.16) * table.perTurn) / (0.66 * table.perTurn));
@@ -127,7 +133,6 @@ export function momentAt(step: Step, table: Timetable, t: number): Moment {
   });
   const wired = clamp((t - table.wire) / (table.wired - table.wire));
   return {
-    turned: step.flips ? cubic(t / table.apart) : 1,
     moves,
     grown: step.wires?.length ? wired * 1.001 : 1.01,
     tool: tool && t >= table.turn - 1e-6 ? toolAt(step, table, t, tightenedAt) : null,

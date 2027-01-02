@@ -80,6 +80,20 @@ describe("들어가는 길", () => {
     expect(way!.points[0]![1]).toBeLessThan(way!.tips[0]![0][1]);
   });
 
+  it("떼는 단계에서는 화살촉이 나온 자리에 있다", () => {
+    const [way] = lines({ ...servo, removes: true }, rest(servo));
+    expect(way!.tips[0]![0]).toEqual(front.project([0, 0, 30]));
+    expect(way!.points.at(-1)).toEqual(front.project([0, 0, 10]));
+  });
+
+  it("푸는 렌치의 화살은 조이는 쪽과 반대쪽 끝에 있다", () => {
+    const [tight] = lines(screw, rest(screw), above);
+    const [loose] = lines({ ...screw, removes: true }, rest(screw), above);
+    expect(loose!.kind).toBe("turn");
+    expect(apart(loose!.tips[0]![0], tight!.points[0]!)).toBeLessThan(0.01);
+    expect(apart(loose!.tips[0]![0], tight!.tips[0]![0])).toBeGreaterThan(10);
+  });
+
   it("나사는 가운데로 들어가고, 이미 꽂힌 첫 나사에는 긋지 않는다", () => {
     const [way] = waysOf(screw, solids);
     expect(way![0]).toEqual([10, 6, 21]);

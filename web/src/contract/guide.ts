@@ -146,7 +146,37 @@ export interface Chapter {
    * 무엇을 만드는 장인지 한 줄
    */
   about: string;
+  /**
+   * 앞의 장들과 이어지지 않는 장면이면 그것을 비추는 자리 (예: 다 조립된 로봇을 손보는 장). 다른 장의 전체 그림에는
+   * 넣지 않는다
+   */
+  scene?: View | null;
   steps: Step[];
+}
+/**
+ * 비추는 자리
+ */
+export interface View {
+  /**
+   * 화면에서 위로 둘 방향
+   */
+  up: Vec3;
+  /**
+   * 물체에서 보는 눈 쪽으로 가는 방향
+   */
+  toward: Vec3;
+  /**
+   * 가운데에 둘 자리 [mm]
+   */
+  center: Vec3;
+  /**
+   * 보여야 하는 폭 [mm]
+   */
+  width: number;
+  /**
+   * 보여야 하는 높이 [mm]
+   */
+  height: number;
 }
 /**
  * 단계 하나: 그림 한 장
@@ -207,6 +237,10 @@ export interface Step {
    */
   flips?: boolean;
   /**
+   * 떼는 단계: 이번 것이 제자리에서 길을 따라 빠져나온다. `placed`는 떼고 남는 것이다
+   */
+  removes?: boolean;
+  /**
    * 조이는 공구
    */
   tool?: Tool | null;
@@ -245,31 +279,6 @@ export interface Leg {
    * 가는 거리 [mm]
    */
   length: number;
-}
-/**
- * 비추는 자리
- */
-export interface View {
-  /**
-   * 화면에서 위로 둘 방향
-   */
-  up: Vec3;
-  /**
-   * 물체에서 보는 눈 쪽으로 가는 방향
-   */
-  toward: Vec3;
-  /**
-   * 가운데에 둘 자리 [mm]
-   */
-  center: Vec3;
-  /**
-   * 보여야 하는 폭 [mm]
-   */
-  width: number;
-  /**
-   * 보여야 하는 높이 [mm]
-   */
-  height: number;
 }
 /**
  * 이번에 쓰는 것 한 줄: 그림, 규격, 개수

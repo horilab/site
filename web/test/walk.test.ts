@@ -52,6 +52,19 @@ describe("차례 화면의 장면", () => {
     expect(view).toBe(guide.overview);
   });
 
+  it("따로 선 장면의 장은 저만 제 자리에서 보이고, 다른 장의 그림에는 들지 않는다", () => {
+    const [bottom, top] = guide.chapters;
+    const scene = { ...guide.overview, width: 10 };
+    const bare = { ...top!, steps: top!.steps.map((step) => ({ ...step, placed: [] })) };
+    const apart = walkOf({ ...guide, chapters: [{ ...bottom!, scene }, bare] });
+    const first = sectionScenery(apart, 0, guide);
+    expect(first.view).toBe(scene);
+    expect([...first.placed.keys()]).toEqual(["base", "servo", "lid"]);
+    const second = sectionScenery(apart, 1, guide);
+    expect(second.view).toBe(guide.overview);
+    expect([...second.placed.keys()]).toEqual(["screw", "lead"]);
+  });
+
   it("어느 단계에서만 잠깐 보이는 것은 넣지 않는다", () => {
     const parts = guide.parts.map((part) => ({ ...part, passing: part.id === "lid" }));
     expect(sectionScenery(walk, 1, { ...guide, parts }).placed.has("lid")).toBe(false);

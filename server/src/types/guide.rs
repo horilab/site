@@ -87,6 +87,10 @@ pub struct Chapter {
     pub title: String,
     /// 무엇을 만드는 장인지 한 줄
     pub about: String,
+    /// 앞의 장들과 이어지지 않는 장면이면 그것을 비추는 자리 (예: 다 조립된 로봇을 손보는 장). 다른 장의 전체 그림에는
+    /// 넣지 않는다
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene: Option<View>,
     pub steps: Vec<Step>,
 }
 
@@ -127,6 +131,9 @@ pub struct Step {
     /// 앞 단계에서 손에 든 것을 뒤집어 이어 가는 단계
     #[serde(default, skip_serializing_if = "is_false")]
     pub flips: bool,
+    /// 떼는 단계: 이번 것이 제자리에서 길을 따라 빠져나온다. `placed`는 떼고 남는 것이다
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub removes: bool,
     /// 조이는 공구
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool: Option<Tool>,

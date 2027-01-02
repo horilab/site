@@ -156,6 +156,17 @@
           "type": "string",
           "description": "무엇을 만드는 장인지 한 줄"
         },
+        "scene": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/View"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "앞의 장들과 이어지지 않는 장면이면 그것을 비추는 자리 (예: 다 조립된 로봇을 손보는 장). 다른 장의 전체 그림에는\n넣지 않는다"
+        },
         "steps": {
           "type": "array",
           "items": {
@@ -170,6 +181,64 @@
         "steps"
       ],
       "description": "장 하나 (예: 받침, 어깨)"
+    },
+    "View": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "up": {
+          "description": "화면에서 위로 둘 방향",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            }
+          ]
+        },
+        "toward": {
+          "description": "물체에서 보는 눈 쪽으로 가는 방향",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            }
+          ]
+        },
+        "center": {
+          "description": "가운데에 둘 자리 [mm]",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Vec3"
+            }
+          ]
+        },
+        "width": {
+          "type": "number",
+          "format": "double",
+          "description": "보여야 하는 폭 [mm]"
+        },
+        "height": {
+          "type": "number",
+          "format": "double",
+          "description": "보여야 하는 높이 [mm]"
+        }
+      },
+      "required": [
+        "up",
+        "toward",
+        "center",
+        "width",
+        "height"
+      ],
+      "description": "비추는 자리"
+    },
+    "Vec3": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "format": "double"
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "자리 [mm]나 방향 (단위 벡터): x, y, z"
     },
     "Step": {
       "type": "object",
@@ -252,6 +321,10 @@
         "flips": {
           "type": "boolean",
           "description": "앞 단계에서 손에 든 것을 뒤집어 이어 가는 단계"
+        },
+        "removes": {
+          "type": "boolean",
+          "description": "떼는 단계: 이번 것이 제자리에서 길을 따라 빠져나온다. `placed`는 떼고 남는 것이다"
         },
         "tool": {
           "anyOf": [
@@ -349,64 +422,6 @@
         "length"
       ],
       "description": "곧은 길 한 마디"
-    },
-    "Vec3": {
-      "type": "array",
-      "items": {
-        "type": "number",
-        "format": "double"
-      },
-      "minItems": 3,
-      "maxItems": 3,
-      "description": "자리 [mm]나 방향 (단위 벡터): x, y, z"
-    },
-    "View": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "up": {
-          "description": "화면에서 위로 둘 방향",
-          "allOf": [
-            {
-              "$ref": "#/definitions/Vec3"
-            }
-          ]
-        },
-        "toward": {
-          "description": "물체에서 보는 눈 쪽으로 가는 방향",
-          "allOf": [
-            {
-              "$ref": "#/definitions/Vec3"
-            }
-          ]
-        },
-        "center": {
-          "description": "가운데에 둘 자리 [mm]",
-          "allOf": [
-            {
-              "$ref": "#/definitions/Vec3"
-            }
-          ]
-        },
-        "width": {
-          "type": "number",
-          "format": "double",
-          "description": "보여야 하는 폭 [mm]"
-        },
-        "height": {
-          "type": "number",
-          "format": "double",
-          "description": "보여야 하는 높이 [mm]"
-        }
-      },
-      "required": [
-        "up",
-        "toward",
-        "center",
-        "width",
-        "height"
-      ],
-      "description": "비추는 자리"
     },
     "Use": {
       "type": "object",
