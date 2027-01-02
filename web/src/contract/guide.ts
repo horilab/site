@@ -26,9 +26,9 @@ export type Mark =
   | {
       kind: "push";
       /**
-       * 붙은 묶음 (`moves`의 차례)
+       * 붙은 묶음 (`moves`의 차례). 없으면 서 있는 것을 미는 화살이다
        */
-      moves: number;
+      moves?: number | null;
       at: Vec3;
       axis: Vec3;
       radius: number;

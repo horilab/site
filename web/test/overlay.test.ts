@@ -53,6 +53,16 @@ const boxes: Record<string, [Vec3, Vec3]> = {
 };
 const solids: Solids = {
   box: (part) => ({ min: boxes[part]![0], max: boxes[part]![1] }),
+  span: (parts, out) => {
+    const ends = parts.flatMap((part) => {
+      const [min, max] = boxes[part]!;
+      const along = out.map((k, i) => [min[i]! * k, max[i]! * k] as const);
+      const sum = (pick: (...ends: number[]) => number) =>
+        along.reduce((total, pair) => total + pick(...pair), 0);
+      return [sum(Math.min), sum(Math.max)];
+    });
+    return [Math.min(...ends), Math.max(...ends)];
+  },
   nose: (_, middle) => middle,
 };
 

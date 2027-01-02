@@ -62,6 +62,9 @@ pub enum Fault {
         step: String,
         index: usize,
     },
+    NoTool {
+        step: String,
+    },
     NoPath {
         step: String,
         index: usize,
@@ -152,6 +155,9 @@ impl fmt::Display for Fault {
             }
             Self::NoSuchMove { step, index } => {
                 write!(f, "단계 '{step}'가 없는 묶음 {index}를 가리킨다")
+            }
+            Self::NoTool { step } => {
+                write!(f, "단계 '{step}'에 공구가 없는데 공구 끝의 말이 있다")
             }
             Self::NoPath { step, index } => {
                 write!(

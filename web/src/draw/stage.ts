@@ -25,7 +25,7 @@ import { Outline } from "./outline";
 import { colorOf, LINES, type Theme, type Tone } from "./palette";
 import { Parts } from "./parts";
 import { Fades, Leaving, Present } from "./present";
-import { hiding, nose } from "./search";
+import { hiding, nose, span } from "./search";
 import { readShapes, type Shapes } from "./shapes";
 import { type Snap, Snaps } from "./snaps";
 
@@ -254,6 +254,11 @@ export class Stage implements Drawing {
     return { min: min.toArray(), max: max.toArray() };
   }
 
+  /** 묶음이 out을 따라 어디서 어디까지인가 (search.ts) */
+  span(ids: readonly string[], out: Vec3): [number, number] {
+    return span(this.#parts, ids, out);
+  }
+
   /** 묶음의 앞쪽 끝이 있는 자리 (search.ts) */
   nose(ids: readonly string[], middle: Vec3, out: Vec3): Vec3 {
     return nose(this.#parts, ids, middle, out);
@@ -315,12 +320,12 @@ export class Stage implements Drawing {
     let count = 0;
     for (const mark of step.marks ?? []) {
       if (mark.kind !== "push") continue;
-      const mover = this.#moving[mark.moves];
-      if (!mover) continue;
-      const axis = vector(mark.axis);
+      const [at, axis] = [vector(mark.at), vector(mark.axis)];
       const group = this.#gear.arrow(count++, mark.radius, axis);
-      mover.group.add(group);
-      mover.arrows.push({ group, at: vector(mark.at), axis });
+      group.position.copy(at);
+      const mover = this.#moving[mark.moves ?? -1];
+      (mover?.group ?? this.#movers).add(group);
+      mover?.arrows.push({ group, at, axis });
     }
     if (step.tool) this.#tool = this.#gear.tool(step.tool);
     for (const { group } of this.#moving) this.#movers.add(group);

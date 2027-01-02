@@ -40,6 +40,8 @@ export interface Box {
 export interface Solids {
   /** 둘레 상자 */
   box(part: string): Box;
+  /** 묶음이 out을 따라 어디서 어디까지인가 */
+  span(parts: readonly string[], out: Vec3): [number, number];
   /** middle을 지나고 out과 곧은 면에서, 묶음의 앞쪽 끝이 있는 자리. 앞쪽은 out의 반대쪽이다 */
   nose(parts: readonly string[], middle: Vec3, out: Vec3): Vec3;
 }
@@ -59,11 +61,10 @@ export function waysOf(step: Step, solids: Solids): Way[] {
     const [first, last] = [path[0], path.at(-1)];
     if (pushed || !first || !last) return null;
 
-    const boxes = parts.map((part) => solids.box(part));
-    const middle = middleOf(boxes);
+    const middle = middleOf(parts.map((part) => solids.box(part)));
     const screw = tool?.turns.some((turn) => turn.moves === i) ?? false;
     /** 가운데에서 앞쪽 끝까지 */
-    const front = (out: Vec3) => Math.min(...boxes.map((box) => rear(box, out))) - dot(middle, out);
+    const front = (out: Vec3) => solids.span(parts, out)[0] - dot(middle, out);
 
     const way: Vec3[] = [given ?? (screw || joins ? middle : solids.nose(parts, middle, last.dir))];
     for (const { dir, length } of path) way.push(add(way.at(-1)!, dir, length));
@@ -80,10 +81,6 @@ export function waysOf(step: Step, solids: Solids): Way[] {
 /** 여러 상자의 가운데의 가운데 */
 export const middleOf = (boxes: Box[]): Vec3 =>
   boxes.reduce<Vec3>((sum, { min, max }) => add(sum, add(min, max), 0.5 / boxes.length), [0, 0, 0]);
-
-/** 상자에서 out 쪽으로 가장 뒤 */
-const rear = ({ min, max }: Box, out: Vec3): number =>
-  [0, 1, 2].reduce((sum, k) => sum + Math.min(min[k]! * out[k]!, max[k]! * out[k]!), 0);
 
 /** 화살촉의 길이 [화면 칸, 배율을 곱하기 전] */
 const HEAD = { way: 15, turn: 15, hand: 22, span: 12 } as const;

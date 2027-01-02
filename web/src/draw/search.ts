@@ -31,12 +31,16 @@ const probe = new Mesh<BufferGeometry>(undefined, new MeshBasicMaterial({ side: 
  * middle에서 앞쪽을 보아 묶음이 있으면 middle 그대로다. 고리나 ㄷ자처럼 비어 있으면 화살이 허공을 가리키므로, 앞쪽 끝에 있는
  * 것들의 가운데로 옮긴다.
  */
-export function nose(parts: Parts, ids: readonly string[], middle: Vec3, out: Vec3): Vec3 {
+export function nose(
+  parts: Pick<Parts, "points" | "piece">,
+  ids: readonly string[],
+  middle: Vec3,
+  out: Vec3,
+): Vec3 {
   const axis = new Vector3(...out);
   const from = new Vector3(...middle);
-  const boxes = ids.map((id) => reach(parts.box(id), axis));
-  const front = Math.min(...boxes.map(([near]) => near));
-  const depth = Math.max(...boxes.map(([, far]) => far)) - front;
+  const [front, back] = span(parts, ids, out);
+  const depth = back - front;
 
   const start = from.clone().addScaledVector(axis, front - 1 - from.dot(axis));
   const ray = new Raycaster(start, axis, 0, depth + 2);
@@ -54,12 +58,21 @@ export function nose(parts: Parts, ids: readonly string[], middle: Vec3, out: Ve
   return center.addScaledVector(axis, from.dot(axis) - center.dot(axis)).toArray();
 }
 
-/** 상자가 axis를 따라 어디서 어디까지인가 */
-function reach({ min, max }: Box3, axis: Vector3): [number, number] {
-  const ends = (["x", "y", "z"] as const).map((k) => [min[k] * axis[k], max[k] * axis[k]] as const);
-  const sum = (pick: (a: number, b: number) => number) =>
-    ends.reduce((total, [a, b]) => total + pick(a, b), 0);
-  return [sum(Math.min), sum(Math.max)];
+/** 묶음이 out을 따라 어디서 어디까지인가. 기울여 놓인 부품은 둘레 상자가 제 모양보다 커서, 점으로 잰다 */
+export function span(
+  parts: Pick<Parts, "points">,
+  ids: readonly string[],
+  out: Vec3,
+): [number, number] {
+  const axis = new Vector3(...out);
+  let [near, far] = [Infinity, -Infinity];
+  for (const id of ids)
+    for (const point of parts.points(id)) {
+      const at = point.dot(axis);
+      near = Math.min(near, at);
+      far = Math.max(far, at);
+    }
+  return [near, far];
 }
 
 /** eye(장면의 좌표)에서 볼 때 ids의 제자리를 가리는 부품들. can: 비켜 줄 수 있는 것 */

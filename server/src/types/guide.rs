@@ -259,8 +259,9 @@ pub struct Turn {
 pub enum Mark {
     /// 손으로 누르는 자리의 굵은 화살
     Push {
-        /// 붙은 묶음 (`moves`의 차례)
-        moves: usize,
+        /// 붙은 묶음 (`moves`의 차례). 없으면 서 있는 것을 미는 화살이다
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        moves: Option<usize>,
         at: Vec3,
         axis: Vec3,
         radius: f64,
@@ -273,7 +274,7 @@ pub enum Mark {
     },
     /// 손으로 받치는 자리
     Hold { at: Vec3, axis: Vec3, text: String },
-    /// 공구 끝의 말 (예: 살짝만)
+    /// 공구 끝의 말 (예: 살짝만). 공구가 있는 단계에만 쓴다
     Word { text: String },
     /// 선 끝이 가는 곳
     To { at: Vec3, dir: Vec3, text: String },

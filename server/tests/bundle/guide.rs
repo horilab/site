@@ -155,3 +155,27 @@ fn time_that_cannot_be_read_is_blocked() {
         blocked(&folder, None, &[GUIDE_FILE, "때"]);
     }
 }
+
+#[test]
+fn words_need_a_tool() {
+    // 공구 끝에 붙는 말이라, 공구가 없으면 화면이 둘 자리를 찾지 못한다
+    let folder = edited(|guide| {
+        let step = &mut guide["chapters"][0]["steps"][0];
+        step.as_object_mut().expect("단계").remove("tool");
+        step["marks"] = json!([{ "kind": "word", "text": "살살" }]);
+    });
+    blocked(&folder, None, &["공구가 없는데"]);
+}
+
+#[test]
+fn push_may_stand_alone() {
+    let mark = json!({ "kind": "push", "at": [0, 0, 9], "axis": [0, 0, 1], "radius": 2 });
+    let folder = edited(|guide| guide["chapters"][0]["steps"][0]["marks"] = json!([mark]));
+    guide::check(folder.path(), None).expect("묶음 없이 미는 화살도 된다");
+    let folder = edited(|guide| {
+        let mut far = mark.clone();
+        far["moves"] = json!(9);
+        guide["chapters"][0]["steps"][0]["marks"] = json!([far]);
+    });
+    blocked(&folder, None, &["묶음 9"]);
+}

@@ -90,7 +90,8 @@ fn one_step(step: &Step, parts: &HashSet<&str>, faults: &mut Vec<Fault>) {
 
     let turns = step.tool.iter().flat_map(|tool| &tool.turns);
     let marked = step.marks.iter().filter_map(|mark| match mark {
-        Mark::Push { moves, .. } | Mark::Avoid { moves, .. } => Some(*moves),
+        Mark::Push { moves, .. } => *moves,
+        Mark::Avoid { moves, .. } => Some(*moves),
         _ => None,
     });
     for index in turns.clone().map(|turn| turn.moves).chain(marked) {
@@ -100,6 +101,13 @@ fn one_step(step: &Step, parts: &HashSet<&str>, faults: &mut Vec<Fault>) {
                 index,
             });
         }
+    }
+    let words = step
+        .marks
+        .iter()
+        .any(|mark| matches!(mark, Mark::Word { .. }));
+    if words && step.tool.is_none() {
+        faults.push(Fault::NoTool { step: name() });
     }
     for (index, moved) in step.moves.iter().enumerate() {
         if moved.parts.is_empty() || moved.path.is_empty() {
