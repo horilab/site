@@ -186,11 +186,7 @@ export class Showroom {
     const gap = Math.min(since, LONGEST_GAP);
     const next = approach(this.#now, this.#goal, gap);
     let moving = next !== null;
-    for (const { model, body, goal } of this.#visible()) {
-      // 관절이 있으면 손목이 먼저 돌아보고, 통째로 선 것은 갈 모습에 이미 든 것이다
-      const lead = model.joints?.length ? model.across : null;
-      if (body.step(goal, lead, gap)) moving = true;
-    }
+    for (const { body, goal } of this.#visible()) if (body.step(goal, gap)) moving = true;
     this.#last = moving ? now : null;
     const spun = next && next.yaw !== this.#now.yaw;
     this.#now = next ?? this.#now;

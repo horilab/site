@@ -132,55 +132,65 @@ describe("움직임", () => {
 
 describe("로봇의 몸", () => {
   const start: Stance = { pose: [0, 0, 0] };
-  const goal: Stance = { pose: [100, 30, 30], at: [40, 0, -10], turn: [0, 0, 20] };
-  const ahead: Stance = { pose: [20, 0, -14] };
+  const goal: Stance = { pose: [40, 30, -30], at: [40, 0, -10], turn: [0, 0, 20] };
   /** 장마다의 모습, 멎을 때까지 */
-  const frames = (lead: Stance | null, gap = 1 / 60): Stance[] => {
+  const frames = (gap = 1 / 60): Stance[] => {
     const body = new Body(start, 3);
     const seen: Stance[] = [];
-    while (body.step(goal, lead, gap)) seen.push(body.stance);
+    while (body.step(goal, gap)) seen.push(body.stance);
     return seen;
   };
-  const joint = (i: number) => (stance: Stance) => stance.pose![i]!;
+  const seen = frames();
+  /** 첫 관절이 갈 길에서 간 만큼 */
+  const gone = seen.map(({ pose }) => pose![0]! / goal.pose![0]!);
 
   it("장 사이가 길든 짧든 같은 때에 같은 자리에 있다", () => {
     const [once, often] = [new Body(start, 3), new Body(start, 3)];
-    once.step(goal, null, 0.2);
-    for (let i = 0; i < 20; i++) often.step(goal, null, 0.01);
+    once.step(goal, 0.2);
+    for (let i = 0; i < 20; i++) often.step(goal, 0.01);
     for (const key of ["pose", "at", "turn"] as const)
       often.stance[key]!.forEach((value, i) => expect(value).toBeCloseTo(once.stance[key]![i]!, 6));
   });
 
-  it.each([["그대로 갈 때", null] as const, ["먼저 돌아볼 때", ahead] as const])(
-    "%s, 3초 안에 정확히 그 모습으로 멎는다",
-    (_, lead) => {
-      const seen = frames(lead);
-      expect(seen.at(-1)).toEqual(goal);
-      expect(seen.length).toBeLessThan(180);
-    },
-  );
-
-  it("손 쪽이 받침 쪽보다 먼저 닿고, 조금 지나쳤다 돌아온다", () => {
-    const seen = frames(null);
-    const near = (i: number) => seen.findIndex((stance) => joint(i)(stance) > 0.9 * goal.pose![i]!);
-    expect(near(2)).toBeLessThan(near(0));
-    const most = Math.max(...seen.map(joint(2)));
-    expect(most).toBeGreaterThan(30);
-    expect(most).toBeLessThan(40);
+  it("관절이 저마다 흔들리지 않고 한 몸으로 간다", () => {
+    for (const [k, { pose, at, turn }] of seen.slice(0, 120).entries())
+      for (const [now, to] of [
+        [pose![1]!, 30],
+        [pose![2]!, -30],
+        [at![0], 40],
+        [turn![2], 20],
+      ] as const)
+        expect(now / to).toBeCloseTo(gone[k]!, 6);
   });
 
-  it("첫 관절이 갈 길이 남은 동안 손목이 가는 쪽을 먼저 돌아본다", () => {
-    const [plain, led] = [frames(null), frames(ahead)];
-    expect(joint(2)(led[6]!)).toBeLessThan(joint(2)(plain[6]!) - 5);
-    // 받침 쪽 관절은 그대로 간다
-    expect(joint(0)(led[6]!)).toBe(joint(0)(plain[6]!));
+  it("천천히 떠나고, 지나치지 않고 멎는다", () => {
+    const steps = gone.map((now, i) => now - (gone[i - 1] ?? 0));
+    const most = Math.max(...steps);
+    expect(steps[0]!).toBeLessThan(most / 4);
+    expect(steps.every((step) => step >= 0)).toBe(true);
+    expect(Math.max(...gone)).toBeLessThanOrEqual(1);
+    expect(seen.at(-1)).toEqual(goal);
+    expect(seen.length).toBeLessThan(180);
+  });
+
+  it("가다가 갈 곳이 바뀌어도 툭 꺾이지 않는다", () => {
+    const body = new Body(start, 3);
+    const at = () => body.stance.pose![0]!;
+    for (let i = 0; i < 15; i++) body.step(goal, 1 / 60);
+    const before = at();
+    body.step(goal, 1 / 60);
+    const speed = at() - before;
+    const turned = at();
+    body.step(start, 1 / 60);
+    // 되돌아가라고 해도 가던 빠르기로 조금 더 가다 돌아선다
+    expect(at() - turned).toBeGreaterThan(speed / 2);
   });
 
   it("움직임을 줄인 기기에서는 바로 선다", () => {
     const body = new Body(start, 3);
-    body.step(goal, null, 0.1);
+    body.step(goal, 0.1);
     body.rest(goal);
     expect(body.stance).toEqual(goal);
-    expect(body.step(goal, null, 0.1)).toBe(false);
+    expect(body.step(goal, 0.1)).toBe(false);
   });
 });

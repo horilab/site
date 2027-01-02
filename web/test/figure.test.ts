@@ -61,9 +61,13 @@ describe("관절각대로 세운다", () => {
 
 describe("가리키는 쪽으로 간다", () => {
   it("벗어난 만큼 옆과 아래의 모습을 더하고, 바로 가리키면 그대로 선다", () => {
-    expect(leaning(arm.model, 0, 0).pose).toEqual(arm.model.stand.pose);
-    expect(leaning(arm.model, 1, -1).pose).toEqual([28, 54]);
-    expect(leaning(car.model, -0.5, 1).turn).toEqual([0, 0, -3.5]);
+    expect(leaning(arm.model, 0, 0, 0).pose).toEqual(arm.model.stand.pose);
+    expect(leaning(arm.model, 1, -1, 0).pose).toEqual([28, 54]);
+    expect(leaning(car.model, -0.5, 1, 0).turn).toEqual([0, 0, -3.5]);
+  });
+
+  it("반 바퀴 돌려세운 로봇은 거꾸로 돌아 가리키는 쪽을 본다", () => {
+    expect(leaning(car.model, -0.5, 1, Math.PI).turn).toEqual([0, 0, 3.5]);
   });
 
   it("끌어서 돌린 각은 간 자리에서 더 돈다", async () => {

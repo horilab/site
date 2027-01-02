@@ -107,12 +107,6 @@ const SHADE = [0.85, 0.8] as const;
 const POOL = [0, 0.13] as const;
 const LIT = "#4f5356";
 
-/**
- * 손을 뻗는 면: 로봇의 한가운데를 가리키면 앞으로 이만큼 나오고, 옆으로 이만큼 벗어나면 로봇의 바로 옆이다 (가장 멀리 뻗는 길이의
- * 몫). 그리고 이보다 낮은 데로는 뻗지 않는다: 받침 둘레에는 손이 들어갈 자리가 없다
- */
-const REACH = { ahead: 0.55, aside: 0.9, low: 0.36 } as const;
-
 /** 둘레 공 */
 interface Ball {
   center: Vector3;
@@ -260,11 +254,11 @@ export class Studio implements Drawing {
     if (points.length) this.#ball = ballOf(points, new Box3());
   }
 
-  /** 화면의 이 자리를 가리킬 때 로봇이 갈 모습. 팔은 손끝을 그리로 뻗고, 팔이 아닌 것은 그쪽으로 간다 */
+  /** 화면의 이 자리를 가리킬 때 로봇이 갈 모습 */
   toward(id: string, [x, y]: readonly [number, number]): Stance | null {
     const cast = this.#casts.get(id);
     if (!cast || !this.#area) return null;
-    const { model, arm, home, middle } = cast.figure;
+    const { model, home, middle } = cast.figure;
     const { width, height, left, right, top, bottom } = this.#area;
     const camera = this.#camera;
     camera.setViewOffset(width, height, ...this.#offset, width, height);
@@ -278,25 +272,7 @@ export class Studio implements Drawing {
     const share = (at: number, whole: number, mine: number, room: number) =>
       MathUtils.clamp(((at / whole) * 2 - 1 - mine) / (room / whole), -1, 1);
     const aside = share(x, width, own.x, right - left);
-    const look = leaning(model, arm ? 0 : aside, share(y, height, -own.y, bottom - top));
-    if (!arm) return look;
-
-    // 손은 그림의 자리 안에서만 움직인다: 글 위로 나가지 않는다
-    const [across, along] = [MathUtils.clamp(x, left, right), MathUtils.clamp(y, top, bottom)];
-    const from = camera.position;
-    const ray = new Vector3((across / width) * 2 - 1, 1 - (along / height) * 2, 0.5)
-      .unproject(camera)
-      .sub(from);
-    const foot = new Vector3().setFromMatrixPosition(root);
-    const long = arm.long * root.getMaxScaleOnAxis();
-    const out = from.clone().sub(foot).setZ(0).normalize();
-    const at = (ahead: number) =>
-      from.clone().addScaledVector(ray, (ahead - from.clone().sub(foot).dot(out)) / ray.dot(out));
-    const beside = at(0).sub(foot).cross(out).z / (REACH.aside * long);
-    const to = at(REACH.ahead * long * Math.max(0, 1 - beside * beside));
-    to.applyMatrix4(root.invert());
-    to.z = Math.max(to.z, REACH.low * arm.long);
-    return { ...look, pose: arm.reach(look.pose ?? [], to) };
+    return leaning(model, aside, share(y, height, -own.y, bottom - top), this.#yaw);
   }
 
   /** 밝은 화면(0)과 어두운 화면(1) 사이 */
